@@ -73,6 +73,22 @@ input[type=text],input[type=search],input[type=password],select{font:inherit;pad
 .lrow .c-memo,.lrow .c-loc,.lrow .c-shelf{word-break:break-all}
 .lrow .c-upd{font-size:12px;color:var(--sub)}
 .more{text-align:center;padding:12px}
+/* ---------- スマホの候補シート（画面の下から出る大きな一覧） ---------- */
+dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:85vh;padding:0;border:none;border-radius:16px 16px 0 0;background:var(--card);color:var(--text);display:flex;flex-direction:column;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+dialog.sheet:not([open]){display:none}
+dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-size:16px}
+.sheet-head .sheet-sp{flex:1}
+.sheet-head button{min-height:42px;padding:6px 14px}
+.sheet-search{padding:0 14px 8px}
+.sheet-search input{width:100%;font-size:16px;min-height:44px}
+.sheet-list{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 12px calc(14px + env(safe-area-inset-bottom));flex:1 1 auto;min-height:120px}
+.sheet-opt{display:block;width:100%;text-align:left;min-height:50px;padding:12px 14px;margin:0 0 6px;font:inherit;font-size:16px;line-height:1.35;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);cursor:pointer;word-break:break-all}
+.sheet-opt.cur{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:700}
+.sheet-opt.sheet-use{border-style:dashed;border-color:var(--accent);color:var(--accent)}
+.sheet-opt small{display:block;font-size:12px;color:var(--sub);font-weight:400}
+.sheet-none{padding:18px 8px;color:var(--sub);font-size:14px;text-align:center}
+html.touchui dialog input[list]{min-height:44px;cursor:pointer}
 /* 履歴：PCは表の形、スマホはカード */
 .filters.logf{grid-template-columns:1fr}   /* 狭い画面の .filters（2列）より優先 */
 .ghead,.grow{display:grid;grid-template-columns:132px 110px 120px 1fr;gap:10px;align-items:start;padding:7px 10px}
@@ -231,7 +247,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
    合言葉は使わない（版4〜）。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。
    CFG.key は、古い共有リンク・設定に入っていた合言葉。スプレッドシート側が版3のときだけ使い、版4で断られたら、合言葉なしでやり直して消す */
-const BUILD="20261128-121811";
+const BUILD="20261128-123008";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -247,6 +263,77 @@ const lsDel=(k)=>{ try{ localStorage.removeItem(k); }catch(e){} };
 const norm=(s)=>String(s??"").normalize("NFKC").toLowerCase();
 function fmt(iso){ if(!iso) return ""; const d=new Date(iso); if(isNaN(d)) return String(iso).slice(0,16); const p=n=>String(n).padStart(2,"0"); return `${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; }
 const badge=(st)=>`<span class="badge b-${st}">${st}</span>`;
+
+/* ---------- スマホの候補シート ----------
+   入力欄の下に小さく開く一覧は、スマホではキーボードに隠れたり、押しにくかったりするため、
+   画面の下から出る大きな一覧で選ぶ。検索欄を押したときだけキーボードが出る。一覧にない内容も入力できる。
+   openSheet({title, cur:今の値, items:()=>候補の配列, apply:(値)=>入力欄に入れる}) */
+let sheetCtx=null;
+const sheetNorm=(s)=>String(s??"").normalize("NFKC").toLowerCase();
+function sheetEl(){
+  let d=document.getElementById("pkSheet"); if(d) return d;
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="pkSheet" class="sheet" aria-labelledby="pkSheetTitle">
+    <div class="sheet-head"><b id="pkSheetTitle" tabindex="-1" autofocus></b><span class="sheet-sp"></span><button type="button" id="pkSheetClear">空にする</button><button type="button" id="pkSheetClose" class="primary">閉じる</button></div>
+    <div class="sheet-search"><input type="search" id="pkSheetIn" placeholder="文字を入れて絞り込む／一覧にない内容を入力" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+    <div id="pkSheetList" class="sheet-list" role="listbox"></div></dialog>`);
+  d=document.getElementById("pkSheet");
+  const q=document.getElementById("pkSheetIn");
+  const pick=(v)=>{ if(sheetCtx) sheetCtx.apply(v); closeSheet(); };
+  document.getElementById("pkSheetList").addEventListener("click",e=>{ const b=e.target.closest(".sheet-opt"); if(b) pick(b.dataset.v); });
+  document.getElementById("pkSheetClear").addEventListener("click",()=>pick(""));
+  document.getElementById("pkSheetClose").addEventListener("click",closeSheet);
+  q.addEventListener("input",renderSheet);
+  q.addEventListener("keydown",e=>{   // 改行（完了）：候補が1つに絞れていればそれを、そうでなければ入力した文字を使う
+    if(e.key!=="Enter") return; e.preventDefault();
+    const t=q.value.trim(); if(!t){ closeSheet(); return; }
+    const hits=sheetCtx?sheetCtx.items().filter(s=>sheetNorm(s).includes(sheetNorm(t))):[];
+    pick(hits.length===1?hits[0]:t);
+  });
+  d.addEventListener("click",e=>{ if(e.target===d) closeSheet(); });   // 一覧の外（暗い部分）を押したら閉じる
+  d.addEventListener("close",()=>{ sheetCtx=null; q.blur(); });
+  return d;
+}
+function renderSheet(){
+  if(!sheetCtx) return;
+  const inEl=document.getElementById("pkSheetIn"), typed=inEl.value.trim(), q=sheetNorm(typed), cur=sheetCtx.cur;
+  const all=sheetCtx.items(), shown=q?all.filter(s=>sheetNorm(s).includes(q)):all;
+  let h="";
+  if(typed && !all.includes(typed)) h+=`<button type="button" class="sheet-opt sheet-use" data-v="${esc(typed)}">「${esc(typed)}」を使う<small>一覧にない内容として入力します</small></button>`;
+  h+=shown.map(s=>`<button type="button" class="sheet-opt${s===cur?" cur":""}" role="option" data-v="${esc(s)}">${s===cur?"✓ ":""}${esc(s)}</button>`).join("");
+  if(!shown.length&&!typed) h+=`<div class="sheet-none">${all.length?"一致する候補がありません。":"候補がまだありません。上の欄に入力してください。"}</div>`;
+  else if(!shown.length) h+=`<div class="sheet-none">一致する候補がありません。</div>`;
+  document.getElementById("pkSheetList").innerHTML=h;
+  document.getElementById("pkSheetClear").hidden=!cur;
+}
+function openSheet(ctx){
+  const d=sheetEl(); sheetCtx=ctx;
+  document.getElementById("pkSheetTitle").textContent=ctx.title||"選ぶ";
+  document.getElementById("pkSheetIn").value="";
+  renderSheet(); d.showModal(); placeSheet();
+  document.getElementById("pkSheetList").scrollTop=0;
+  const c=document.querySelector("#pkSheetList .sheet-opt.cur"); if(c) c.scrollIntoView({block:"center"});   // 今の値が見える位置へ
+}
+function closeSheet(){ const d=document.getElementById("pkSheet"); if(d&&d.open) d.close(); }
+function placeSheet(){   // キーボードが出ている間は、その上に一覧を出す
+  const d=document.getElementById("pkSheet"), vv=window.visualViewport; if(!d||!d.open||!vv) return;
+  d.style.bottom=Math.max(0,Math.round(window.innerHeight-(vv.offsetTop+vv.height)))+"px";
+  d.style.maxHeight=Math.round(vv.height*0.88)+"px";
+}
+if(window.visualViewport){ window.visualViewport.addEventListener("resize",placeSheet); window.visualViewport.addEventListener("scroll",placeSheet); }
+function labelText(el,fallback){   // 欄の見出し（<label>の文字）を、シートの題にする
+  const l=el.closest("label"); const t=l?[...l.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim():"";
+  return t||fallback||"選ぶ";
+}
+/* スマホ：編集・出庫入庫の画面の候補つきの欄は、キーボードを出さず、候補シートで選ぶ（候補は datalist の中身） */
+if(TOUCH){
+  document.documentElement.classList.add("touchui");
+  document.querySelectorAll("dialog input[list]").forEach(i=>{ i.readOnly=true; i.placeholder="タップして選ぶ・入力"; });
+  document.addEventListener("click",e=>{
+    const i=e.target.closest&&e.target.closest("dialog input[list]"); if(!i) return;
+    e.preventDefault();
+    openSheet({title:labelText(i), cur:i.value.trim(), items:()=>i.list?[...i.list.options].map(o=>o.value).filter(Boolean):[], apply:(v)=>{ i.value=v; }});
+  });
+}
 
 let CFG=Object.assign({url:"",key:""},lsGet(CFG_KEY)||{});
 let DATA=lsGet(CACHE_KEY);                    // {items,minStock,savedAt,fetchedAt}

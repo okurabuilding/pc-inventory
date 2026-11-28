@@ -63,6 +63,25 @@ input[type=text],input[type=search],select,textarea{font:inherit;padding:6px 10p
 .result.ng{border-color:var(--ng);background:var(--ng-bg)}
 .result h3{margin:0 0 4px;font-size:16px}
 .tagbig{font-family:Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:.08em}
+/* ---------- スマホの候補シート（画面の下から出る大きな一覧） ---------- */
+dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:85vh;padding:0;border:none;border-radius:16px 16px 0 0;background:var(--card);color:var(--text);display:flex;flex-direction:column;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
+dialog.sheet:not([open]){display:none}
+dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
+.sheet-head{display:flex;align-items:center;gap:8px;padding:12px 14px 8px;font-size:16px}
+.sheet-head .sheet-sp{flex:1}
+.sheet-head button{min-height:42px;padding:6px 14px}
+.sheet-search{padding:0 14px 8px}
+.sheet-search input{width:100%;font-size:16px;min-height:44px}
+.sheet-list{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 12px calc(14px + env(safe-area-inset-bottom));flex:1 1 auto;min-height:120px}
+.sheet-opt{display:block;width:100%;text-align:left;min-height:50px;padding:12px 14px;margin:0 0 6px;font:inherit;font-size:16px;line-height:1.35;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);cursor:pointer;word-break:break-all}
+.sheet-opt.cur{border-color:var(--accent);background:var(--accent-bg);color:var(--accent);font-weight:700}
+.sheet-opt.sheet-use{border-style:dashed;border-color:var(--accent);color:var(--accent)}
+.sheet-opt small{display:block;font-size:12px;color:var(--sub);font-weight:400}
+.sheet-none{padding:18px 8px;color:var(--sub);font-size:14px;text-align:center}
+html.touchui .pk-arrow{min-width:46px;min-height:44px;font-size:18px}   /* スマホ：▼を押しやすく */
+html.touchui .pk-in{min-height:44px;cursor:pointer}
+.keepbox{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:10px 0 2px;cursor:pointer}   /* 登録フォームの「入力した内容を保持する」 */
+.keepbox input{width:20px;height:20px;margin:0;flex:none}
 input[type=text].tagedit{font-family:Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;max-width:15em}   /* 直せるサービスタグの欄 */
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
@@ -331,7 +350,10 @@ function beep(ok){
     o.start(); o.stop(audioCtx.currentTime + (ok?.09:.28));
   }catch(e){}
 }
-/* ---------- プルダウン入力（タップで候補を表示／入力で絞り込み／一覧にない文字もそのまま使える） ---------- */
+/* ---------- プルダウン入力（タップで候補を表示／入力で絞り込み／一覧にない文字もそのまま使える） ----------
+   スマホ（TOUCHUI）では、欄や▼を押すと、画面の下から出る大きな一覧（候補シート）で選ぶ。パソコンは、欄の下に開く一覧 */
+const TOUCHUI=!!(window.matchMedia&&matchMedia("(hover: none) and (pointer: coarse)").matches);
+if(TOUCHUI) document.documentElement.classList.add("touchui");
 function pickItems(listKey){
   const base=S.lists[listKey]||[];
   if(listKey!=="model") return base;
@@ -341,7 +363,7 @@ function pickItems(listKey){
 const pkNorm=(s)=>String(s??"").normalize("NFKC").toLowerCase();
 function mountPick(boxId,value){
   const box=$(boxId); if(!box) return;
-  box.innerHTML=`<span class="pk-wrap"><input type="text" class="pk-in" placeholder="選ぶ／入力して絞り込み" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false"><button type="button" class="pk-arrow" tabindex="-1" aria-label="候補を開く">▾</button></span><div class="pk-list" hidden></div>`;
+  box.innerHTML=`<span class="pk-wrap"><input type="text" class="pk-in" placeholder="${TOUCHUI?"タップして選ぶ・入力":"選ぶ／入力して絞り込み"}" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false"${TOUCHUI?" readonly":""}><button type="button" class="pk-arrow" tabindex="-1" aria-label="候補を開く">▾</button></span><div class="pk-list" hidden></div>`;
   box.querySelector(".pk-in").value=String(value??"");
 }
 function pickVal(boxId){
@@ -392,7 +414,7 @@ const pkReplace=()=>pkOpen.forEach(pkPlace);
 window.addEventListener("resize",pkReplace);
 if(window.visualViewport){ window.visualViewport.addEventListener("resize",pkReplace); window.visualViewport.addEventListener("scroll",pkReplace); }
 document.addEventListener("scroll",e=>{ if(e.target&&e.target.closest&&e.target.closest(".pk-list")) return; pkReplace(); },true);
-document.addEventListener("focusin",e=>{ const i=e.target; if(i.classList&&i.classList.contains("pk-in")) pkRender(i.closest(".pickbox"),false); });
+document.addEventListener("focusin",e=>{ if(TOUCHUI) return; const i=e.target; if(i.classList&&i.classList.contains("pk-in")) pkRender(i.closest(".pickbox"),false); });
 document.addEventListener("focusout",e=>{
   const i=e.target; if(!(i.classList&&i.classList.contains("pk-in"))) return;
   const box=i.closest(".pickbox");
@@ -405,7 +427,8 @@ document.addEventListener("pointerdown",e=>{
   if(inList){ inList.closest(".pickbox").dataset.touch="1"; return; }     // 一覧のスクロール開始：選択はしない（指を離したときの「タップ」で選ぶ）
   if(arrow){
     e.preventDefault(); const box=arrow.closest(".pickbox"), inp=box.querySelector(".pk-in");
-    if(box.querySelector(".pk-list").hidden){ if(!TOUCH) inp.focus(); pkRender(box,false); } else pkClose(box);   // スマホでは一覧だけ（キーボードは、欄をタップしたときだけ）
+    if(TOUCHUI) return;   // スマホ：指を離したとき（click）に候補シートを開く（ここで開くと、離した指の操作で閉じてしまう）
+    if(box.querySelector(".pk-list").hidden){ inp.focus(); pkRender(box,false); } else pkClose(box);
     return;
   }
   [...pkOpen].forEach(box=>{ if(!t.closest(".pickbox")||t.closest(".pickbox")!==box) pkClose(box); });   // 外側をタップしたら閉じる
@@ -428,6 +451,73 @@ document.addEventListener("keydown",e=>{
   }
   else if(e.key==="Escape"&&!list.hidden){ e.preventDefault(); e.stopPropagation(); pkClose(box); }
 });
+/* ---------- スマホの候補シート ----------
+   入力欄の下に小さく開く一覧は、スマホではキーボードに隠れたり、押しにくかったりするため、
+   画面の下から出る大きな一覧で選ぶ。検索欄を押したときだけキーボードが出る。一覧にない内容も入力できる。
+   openSheet({title, cur:今の値, items:()=>候補の配列, apply:(値)=>入力欄に入れる}) */
+let sheetCtx=null;
+const sheetNorm=(s)=>String(s??"").normalize("NFKC").toLowerCase();
+function sheetEl(){
+  let d=document.getElementById("pkSheet"); if(d) return d;
+  document.body.insertAdjacentHTML("beforeend",`<dialog id="pkSheet" class="sheet" aria-labelledby="pkSheetTitle">
+    <div class="sheet-head"><b id="pkSheetTitle" tabindex="-1" autofocus></b><span class="sheet-sp"></span><button type="button" id="pkSheetClear">空にする</button><button type="button" id="pkSheetClose" class="primary">閉じる</button></div>
+    <div class="sheet-search"><input type="search" id="pkSheetIn" placeholder="文字を入れて絞り込む／一覧にない内容を入力" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"></div>
+    <div id="pkSheetList" class="sheet-list" role="listbox"></div></dialog>`);
+  d=document.getElementById("pkSheet");
+  const q=document.getElementById("pkSheetIn");
+  const pick=(v)=>{ if(sheetCtx) sheetCtx.apply(v); closeSheet(); };
+  document.getElementById("pkSheetList").addEventListener("click",e=>{ const b=e.target.closest(".sheet-opt"); if(b) pick(b.dataset.v); });
+  document.getElementById("pkSheetClear").addEventListener("click",()=>pick(""));
+  document.getElementById("pkSheetClose").addEventListener("click",closeSheet);
+  q.addEventListener("input",renderSheet);
+  q.addEventListener("keydown",e=>{   // 改行（完了）：候補が1つに絞れていればそれを、そうでなければ入力した文字を使う
+    if(e.key!=="Enter") return; e.preventDefault();
+    const t=q.value.trim(); if(!t){ closeSheet(); return; }
+    const hits=sheetCtx?sheetCtx.items().filter(s=>sheetNorm(s).includes(sheetNorm(t))):[];
+    pick(hits.length===1?hits[0]:t);
+  });
+  d.addEventListener("click",e=>{ if(e.target===d) closeSheet(); });   // 一覧の外（暗い部分）を押したら閉じる
+  d.addEventListener("close",()=>{ sheetCtx=null; q.blur(); });
+  return d;
+}
+function renderSheet(){
+  if(!sheetCtx) return;
+  const inEl=document.getElementById("pkSheetIn"), typed=inEl.value.trim(), q=sheetNorm(typed), cur=sheetCtx.cur;
+  const all=sheetCtx.items(), shown=q?all.filter(s=>sheetNorm(s).includes(q)):all;
+  let h="";
+  if(typed && !all.includes(typed)) h+=`<button type="button" class="sheet-opt sheet-use" data-v="${esc(typed)}">「${esc(typed)}」を使う<small>一覧にない内容として入力します</small></button>`;
+  h+=shown.map(s=>`<button type="button" class="sheet-opt${s===cur?" cur":""}" role="option" data-v="${esc(s)}">${s===cur?"✓ ":""}${esc(s)}</button>`).join("");
+  if(!shown.length&&!typed) h+=`<div class="sheet-none">${all.length?"一致する候補がありません。":"候補がまだありません。上の欄に入力してください。"}</div>`;
+  else if(!shown.length) h+=`<div class="sheet-none">一致する候補がありません。</div>`;
+  document.getElementById("pkSheetList").innerHTML=h;
+  document.getElementById("pkSheetClear").hidden=!cur;
+}
+function openSheet(ctx){
+  const d=sheetEl(); sheetCtx=ctx;
+  document.getElementById("pkSheetTitle").textContent=ctx.title||"選ぶ";
+  document.getElementById("pkSheetIn").value="";
+  renderSheet(); d.showModal(); placeSheet();
+  document.getElementById("pkSheetList").scrollTop=0;
+  const c=document.querySelector("#pkSheetList .sheet-opt.cur"); if(c) c.scrollIntoView({block:"center"});   // 今の値が見える位置へ
+}
+function closeSheet(){ const d=document.getElementById("pkSheet"); if(d&&d.open) d.close(); }
+function placeSheet(){   // キーボードが出ている間は、その上に一覧を出す
+  const d=document.getElementById("pkSheet"), vv=window.visualViewport; if(!d||!d.open||!vv) return;
+  d.style.bottom=Math.max(0,Math.round(window.innerHeight-(vv.offsetTop+vv.height)))+"px";
+  d.style.maxHeight=Math.round(vv.height*0.88)+"px";
+}
+if(window.visualViewport){ window.visualViewport.addEventListener("resize",placeSheet); window.visualViewport.addEventListener("scroll",placeSheet); }
+function labelText(el,fallback){   // 欄の見出し（<label>の文字）を、シートの題にする
+  const l=el.closest("label"); const t=l?[...l.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim():"";
+  return t||fallback||"選ぶ";
+}
+/* スマホ：プルダウンの欄（読み取り専用にしてキーボードを出さない）を押したら、候補シートを開く */
+function openPickSheet(box){
+  const inp=box.querySelector(".pk-in");
+  openSheet({title:labelText(box,box.dataset.ph), cur:inp.value.trim(), items:()=>pickItems(box.dataset.list), apply:(v)=>{ inp.value=v; box.classList.remove("need"); }});
+}
+document.addEventListener("click",e=>{ if(!TOUCHUI) return; const i=e.target.closest&&e.target.closest(".pk-in, .pk-arrow"); if(i){ e.preventDefault(); openPickSheet(i.closest(".pickbox")); } });
+
 /* プルダウンの項目にない保管場所・メモを使ったとき、項目に追加するかを聞く。
    断った内容は、アプリを開いている間は、もう聞かない。機種は、登録すると自動で候補に出るので、聞かない */
 const addDeclined=new Set();
@@ -728,21 +818,24 @@ function showUnknown(tag,fromStocktake,hint,fromOcr){
       <div class="formgrid">
         <label class="full">サービスタグ${fromOcr?"（文字の読み取り結果です。実物と見比べて、違っていれば直してください）":"（違っていれば直せます）"}<input type="text" id="nfTag" class="tagedit" value="${esc(tag)}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
         <label class="full">機種<span class="pickbox" id="nfModelBox" data-list="model" data-ph="例：Dell Latitude 5440"></span></label>
-        <label>状態<select id="nfStatus">${STATUS.map(s=>`<option>${s}</option>`).join("")}</select></label>
+        <label>状態<select id="nfStatus">${STATUS.map(s=>`<option${keepForm&&s===lastStatus?" selected":""}>${s}</option>`).join("")}</select></label>
         <label>保管場所／使用者<span class="pickbox" id="nfLocBox" data-list="loc" data-ph="場所・使用者を入力"></span></label>
         <label>棚番<span class="pickbox" id="nfShelfBox" data-list="shelf" data-ph="棚番を入力"></span></label>
         <label class="full">メモ<span class="pickbox" id="nfMemoBox" data-list="memo" data-ph="メモを入力"></span></label>
       </div>
+      <label class="keepbox"><input type="checkbox" id="nfKeep"${keepForm?" checked":""}><span>入力した内容を保持する<br><span class="muted">チェックすると、次の登録フォームに、機種・状態・保管場所・棚番・メモを最初から入れます</span></span></label>
       <div class="row"><button class="primary" type="submit">登録</button><button type="button" data-act="dismiss">閉じる</button>
-      <span class="muted">機種・保管場所は、前回登録した内容が入っています（変更できます）。機種が一覧にないときは、そのまま入力してください（${models.length}機種を登録済み）</span></div>
+      <span class="muted">${keepForm?"前回登録した内容が入っています（変更できます）。":""}機種が一覧にないときは、そのまま入力してください（${models.length}機種を登録済み）</span></div>
     </form>`);
-  mountPick("nfModelBox",lastModel); mountPick("nfLocBox",lastLoc); mountPick("nfShelfBox",lastShelf); mountPick("nfMemoBox","");
+  const k=(v)=>keepForm?v:"";   // 保持しないときは、空から
+  mountPick("nfModelBox",k(lastModel)); mountPick("nfLocBox",k(lastLoc)); mountPick("nfShelfBox",k(lastShelf)); mountPick("nfMemoBox",k(lastMemo));
 }
-/* 直前に登録した機種・保管場所（次の登録フォームに最初から入れる）。アプリを開き直しても残す */
+/* 直前に登録した内容（機種・状態・保管場所・棚番・メモ）と、それを次の登録フォームに入れるか（keepForm）。アプリを開き直しても残す
+   前回の内容は、保持しないときも覚えておく（あとで「保持する」にしたとき、最新の内容が入るように） */
 const LAST_KEY="pc_inventory_last_v1";
-let lastModel="", lastLoc="", lastShelf="";
-try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); } }catch(e){}
-function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf})); }catch(e){} }
+let lastModel="", lastLoc="", lastShelf="", lastStatus="", lastMemo="", keepForm=true;
+try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); lastStatus=String(x.status||""); lastMemo=String(x.memo||""); if(x.keep===false) keepForm=false; } }catch(e){}
+function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf,status:lastStatus,memo:lastMemo,keep:keepForm})); }catch(e){} }
 
 function addItem({tag,model,status,loc,shelf,memo}){
   S.items.push({tag,model,status,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null});
@@ -760,12 +853,14 @@ $("result").addEventListener("submit",e=>{
   const model=pickVal("nfModelBox");
   if(!model){ alert("機種を選ぶか、入力してください。"); return; }
   const nfLoc=pickVal("nfLocBox"), nfShelf=pickVal("nfShelfBox"), nfMemo=pickVal("nfMemoBox");
+  lastStatus=$("nfStatus").value; lastMemo=nfMemo;   // 機種・保管場所・棚番は addItem で覚える
   addItem({tag,model,status:$("nfStatus").value,loc:nfLoc,shelf:nfShelf,memo:nfMemo});
   offerAddToList("loc",nfLoc); offerAddToList("shelf",nfShelf); offerAddToList("memo",nfMemo);
   if(f.dataset.st==="1"){ const it=find(tag); it.checked=nowIso(); save(); }
   showResult("ok",`<h3>登録しました</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)}</div>`);
   readyNext();
 });
+$("result").addEventListener("change",e=>{ if(e.target.id==="nfKeep"){ keepForm=e.target.checked; saveLast(); } });   // 「入力した内容を保持する」
 $("result").addEventListener("click",e=>{
   const b=e.target.closest("button[data-act]"); if(!b) return;
   const act=b.dataset.act;
@@ -1678,7 +1773,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-121811";
+const BUILD="20261128-123008";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
