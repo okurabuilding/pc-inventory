@@ -82,6 +82,12 @@ html.touchui .pk-arrow{min-width:46px;min-height:44px;font-size:18px}   /* ス�
 html.touchui .pk-in{min-height:44px;cursor:pointer}
 .keepbox{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:10px 0 2px;cursor:pointer}   /* 登録フォームの「入力した内容を保持する」 */
 .keepbox input{width:20px;height:20px;margin:0;flex:none}
+.keepsel{margin:0 0 4px 28px;font-size:13px}   /* 「保持する項目を選ぶ」の折りたたみ */
+.keepsel summary{cursor:pointer;color:var(--sub);padding:6px 0;min-height:24px}
+.keepsel .keepgrid{display:flex;flex-wrap:wrap;gap:2px 16px;padding:2px 0 4px}
+.keepsel .keepgrid label{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--text);cursor:pointer;min-height:34px}
+.keepsel .keepgrid input{width:20px;height:20px;margin:0;flex:none}
+.keepsel.off .keepgrid{opacity:.45}
 .formgrid label.keepbox,.opts label.keepbox{flex-direction:row;align-items:center;color:var(--text);font-size:14px;margin:4px 0 0}   /* 登録・入荷・編集の「清掃済み」 */
 .opts label.keepbox{flex:1 1 100%}
 .cl-yes{color:var(--ok);font-weight:600}.cl-no{color:var(--sub)}   /* 清掃の表示 */
@@ -867,25 +873,34 @@ function showUnknown(tag,fromStocktake,hint,fromOcr){
       <div class="formgrid">
         <label class="full">サービスタグ${fromOcr?"（文字の読み取り結果です。実物と見比べて、違っていれば直してください）":"（違っていれば直せます）"}<input type="text" id="nfTag" class="tagedit" value="${esc(tag)}" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
         <label class="full">機種<span class="pickbox" id="nfModelBox" data-list="model" data-ph="例：Dell Latitude 5440"></span></label>
-        <label>状態<select id="nfStatus">${STATUS.map(s=>`<option${keepForm&&s===lastStatus?" selected":""}>${s}</option>`).join("")}</select></label>
+        <label>状態<select id="nfStatus">${STATUS.map(s=>`<option${kf("status")&&s===lastStatus?" selected":""}>${s}</option>`).join("")}</select></label>
         <label>保管場所／使用者<span class="pickbox" id="nfLocBox" data-list="loc" data-ph="場所・使用者を入力"></span></label>
         <label>棚番<span class="pickbox" id="nfShelfBox" data-list="shelf" data-ph="棚番を入力"></span></label>
         <label class="full">メモ<span class="pickbox" id="nfMemoBox" data-list="memo" data-ph="メモを入力"></span></label>
-        <label class="full keepbox"><input type="checkbox" id="nfClean"${keepForm&&lastCl?" checked":""}><span>清掃済み</span></label>
+        <label class="full keepbox"><input type="checkbox" id="nfClean"${kf("clean")&&lastCl?" checked":""}><span>清掃済み</span></label>
       </div>
-      <label class="keepbox"><input type="checkbox" id="nfKeep"${keepForm?" checked":""}><span>入力した内容を保持する<br><span class="muted">チェックすると、次の登録フォームに、機種・状態・保管場所・棚番・メモ・清掃済みを最初から入れます</span></span></label>
+      <label class="keepbox"><input type="checkbox" id="nfKeep"${keepForm?" checked":""}><span>入力した内容を保持する<br><span class="muted" id="nfKeepHint">${esc(keepHint())}</span></span></label>
+      <details class="keepsel${keepForm?"":" off"}" id="nfKeepSel"${keepOpen?" open":""}><summary>保持する項目を選ぶ</summary>
+        <div class="keepgrid">${KEEP_FIELDS.map(([f,l])=>`<label><input type="checkbox" data-keepf="${f}"${keepF[f]?" checked":""}${keepForm?"":" disabled"}>${l}</label>`).join("")}</div>
+      </details>
       <div class="row"><button class="primary" type="submit">登録</button><button type="button" data-act="dismiss">閉じる</button>
-      <span class="muted">${keepForm?"前回登録した内容が入っています（変更できます）。":""}機種が一覧にないときは、そのまま入力してください（${models.length}機種を登録済み）</span></div>
+      <span class="muted">${keepForm&&KEEP_FIELDS.some(([f])=>keepF[f])?"前回登録した内容が入っています（変更できます）。":""}機種が一覧にないときは、そのまま入力してください（${models.length}機種を登録済み）</span></div>
     </form>`);
-  const k=(v)=>keepForm?v:"";   // 保持しないときは、空から
-  mountPick("nfModelBox",k(lastModel)); mountPick("nfLocBox",k(lastLoc)); mountPick("nfShelfBox",k(lastShelf)); mountPick("nfMemoBox",k(lastMemo));
+  const k=(f,v)=>kf(f)?v:"";   // 保持しない項目は、空から
+  mountPick("nfModelBox",k("model",lastModel)); mountPick("nfLocBox",k("loc",lastLoc)); mountPick("nfShelfBox",k("shelf",lastShelf)); mountPick("nfMemoBox",k("memo",lastMemo));
 }
 /* 直前に登録した内容（機種・状態・保管場所・棚番・メモ・清掃済み）と、それを次の登録フォームに入れるか（keepForm）。アプリを開き直しても残す
    前回の内容は、保持しないときも覚えておく（あとで「保持する」にしたとき、最新の内容が入るように） */
 const LAST_KEY="pc_inventory_last_v1";
 let lastModel="", lastLoc="", lastShelf="", lastStatus="", lastMemo="", lastCl=false, keepForm=true;
-try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); lastStatus=String(x.status||""); lastMemo=String(x.memo||""); lastCl=x.clean===true; if(x.keep===false) keepForm=false; } }catch(e){}
-function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf,status:lastStatus,memo:lastMemo,clean:lastCl,keep:keepForm})); }catch(e){} }
+/* 保持する項目（「保持する項目を選ぶ」で選ぶ。最初は全部） */
+const KEEP_FIELDS=[["model","機種"],["status","状態"],["loc","保管場所／使用者"],["shelf","棚番"],["memo","メモ"],["clean","清掃済み"]];
+let keepF={model:true,status:true,loc:true,shelf:true,memo:true,clean:true}, keepOpen=false;
+const kf=(f)=>keepForm&&!!keepF[f];
+function keepHint(){ const n=KEEP_FIELDS.filter(([f])=>keepF[f]).map(([,l])=>l); return n.length?`チェックすると、次の登録フォームに、${n.join("・")}を最初から入れます`:"保持する項目が選ばれていません（下の「保持する項目を選ぶ」で選べます）"; }
+try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); lastStatus=String(x.status||""); lastMemo=String(x.memo||""); lastCl=x.clean===true; if(x.keep===false) keepForm=false;
+  if(x.keepF&&typeof x.keepF==="object") KEEP_FIELDS.forEach(([f])=>{ if(typeof x.keepF[f]==="boolean") keepF[f]=x.keepF[f]; }); } }catch(e){}
+function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf,status:lastStatus,memo:lastMemo,clean:lastCl,keep:keepForm,keepF})); }catch(e){} }
 
 function addItem({tag,model,status,loc,shelf,memo,cleaned}){
   S.items.push({tag,model,status,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null,cleaned:cleaned||""});
@@ -911,7 +926,12 @@ $("result").addEventListener("submit",e=>{
   showResult("ok",`<h3>登録しました</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)}${nfCl?" ／ 清掃済み":""}</div>`);
   readyNext();
 });
-$("result").addEventListener("change",e=>{ if(e.target.id==="nfKeep"){ keepForm=e.target.checked; saveLast(); } });   // 「入力した内容を保持する」
+$("result").addEventListener("change",e=>{   // 「入力した内容を保持する」と「保持する項目を選ぶ」（次の登録フォームから効く）
+  if(e.target.id==="nfKeep"){ keepForm=e.target.checked; saveLast(); const d=$("nfKeepSel"); if(d){ d.classList.toggle("off",!keepForm); d.querySelectorAll("input[data-keepf]").forEach(i=>{ i.disabled=!keepForm; }); } }
+  const f=e.target.dataset&&e.target.dataset.keepf;
+  if(f){ keepF[f]=e.target.checked; saveLast(); const h=$("nfKeepHint"); if(h) h.textContent=keepHint(); }
+});
+$("result").addEventListener("toggle",e=>{ if(e.target.id==="nfKeepSel") keepOpen=e.target.open; },true);   // 開いたままにしておく（次の登録フォームでも）
 $("result").addEventListener("click",e=>{
   const b=e.target.closest("button[data-act]"); if(!b) return;
   const act=b.dataset.act;
@@ -1818,7 +1838,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-132918";
+const BUILD="20261128-140728";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
