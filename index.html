@@ -1391,7 +1391,8 @@ function renderSync(){
   const d=$("syDetail");
   const shelfWarn=(syncOn()&&SY.ver&&SY.ver<2&&S.items.some(i=>i.shelf))?"　⚠ 棚番をクラウドに保存するには、スプレッドシート側のコードの更新が必要です（今は、この端末にだけ保存されています）。":"";
   const viewWarn=(syncOn()&&!isMember()&&SY.ver&&SY.ver<5)?"　ℹ ほかの人と使う（共有リンク）には、スプレッドシート側のコードを最新（版5）に更新してください。":"";
-  if(d) d.textContent=!syncOn()?"":(SY.lastErr?"⚠ "+SY.lastErr:(SY.lastOk?"最後に保存できた時刻："+fmt(SY.lastOk):"まだ1回も送信していません。"))+shelfWarn+viewWarn;
+  const verNote=(syncOn()&&!isMember()&&SY.ver)?`　（スプレッドシート側のコード：版${SY.ver}${SY.ver<6?"。最新は版6です。貼り替えると同期が軽くなります":""}）`:"";   // 貼り替えが済んだかを、ここで確かめられる
+  if(d) d.textContent=!syncOn()?"":(SY.lastErr?"⚠ "+SY.lastErr:(SY.lastOk?"最後に保存できた時刻："+fmt(SY.lastOk):"まだ1回も送信していません。"))+shelfWarn+viewWarn+verNote;
 }
 $("syncBar").addEventListener("click",()=>showTab("data"));
 window.addEventListener("online",()=>{ if(SY.dirty) pushNow(); });
@@ -1677,7 +1678,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-121658";
+const BUILD="20261128-121811";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
