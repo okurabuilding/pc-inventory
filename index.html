@@ -328,6 +328,7 @@ function addLog(tag,act,note=""){
 }
 function badge(st){ return `<span class="badge b-${st}">${st}</span>`; }
 /* 清掃：清掃した日時（空＝未清掃）。スプレッドシートを手で直した「済」などの文字も、清掃済みとして扱う */
+const CLEAN_NO=/^(未|未清掃|-|－|ー|×|✕|0|false|no|いいえ)$/i;   // 「清掃」の列で「未清掃」とみなす文字（スプレッドシートやCSVに手で入れたもの）。空も未清掃
 function cleanWhen(it){ const v=String(it.cleaned||""); return /^\d{4}-\d{2}-\d{2}T/.test(v)&&!isNaN(new Date(v))?fmt(v):""; }
 function cleanText(it){ const w=cleanWhen(it); return it.cleaned?`<span class="cl-yes">清掃済み${w?`（${esc(w)}）`:""}</span>`:`<span class="cl-no">未清掃</span>`; }
 function cleanCell(it){ const w=cleanWhen(it); return it.cleaned?`<span class="cl-yes">済${w?" "+esc(w):""}</span>`:`<span class="cl-no">未</span>`; }
@@ -1271,7 +1272,7 @@ function parseCSV(text){
 /* CSVの「清掃」の列：日付なら清掃した日時、「未」や空なら未清掃、そのほかの文字（済・○ など）は清掃済み（すでに清掃済みなら、その日時のまま） */
 function csvClean(v,cur){
   v=String(v||"").trim();
-  if(!v||/^(未|未清掃|-|－|ー|×|✕|0|false|no|いいえ)$/i.test(v)) return "";
+  if(!v||CLEAN_NO.test(v)) return "";
   if(/^\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/.test(v)&&!isNaN(new Date(v))) return new Date(v).toISOString();
   return cur||nowIso();
 }
@@ -1494,7 +1495,7 @@ function cleanItem(x){
   if(!tag||!model) return null;
   const st=STATUS.includes(String(x.status).trim())?String(x.status).trim():"在庫";
   const ts=(v)=>{ const s=String(v??"").trim(); return s&&!isNaN(new Date(s))?new Date(s).toISOString():""; };
-  const cl=String(x.cleaned??"").trim();   // 清掃した日時（スプレッドシートを手で直した「済」などの文字は、そのまま）
+  const cl0=String(x.cleaned??"").trim(), cl=CLEAN_NO.test(cl0)?"":cl0;   // 清掃した日時（スプレッドシートを手で直した「済」などの文字は、そのまま。「未」などは未清掃）
   return {tag,model,status:st,loc:String(x.loc??"").trim(),shelf:String(x.shelf??"").trim(),memo:String(x.memo??"").trim(),updated:ts(x.updated)||nowIso(),checked:ts(x.checked)||null,cleaned:cl?(ts(cl)||cl):""};
 }
 async function restoreNow(joining){   // joining：共有リンクで参加するとき（確認なし・空の台帳でもよい）
@@ -1817,7 +1818,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-131924";
+const BUILD="20261128-132918";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */

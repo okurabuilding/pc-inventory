@@ -264,7 +264,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
    合言葉は使わない。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。スプレッドシート側のコードは版7が前提 */
 const MIN_VER=7;
-const BUILD="20261128-131924";
+const BUILD="20261128-132918";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -375,12 +375,13 @@ function netErr(e){
   if(e&&e.name==="AbortError") return "時間切れです。電波を確認してください。";
   return "通信できませんでした。電波・URLを確認してください。";
 }
+const CLEAN_NO=/^(未|未清掃|-|－|ー|×|✕|0|false|no|いいえ)$/i;   // 「清掃」の列で「未清掃」とみなす文字（スプレッドシートやCSVに手で入れたもの）。空も未清掃
 function cleanItems(arr){
   const seen=new Set(), out=[];
   (Array.isArray(arr)?arr:[]).forEach(x=>{
     const tag=String(x&&x.tag||"").trim().toUpperCase(); if(!tag||seen.has(tag)) return; seen.add(tag);
     const st=STATUS.includes(String(x.status).trim())?String(x.status).trim():"在庫";
-    out.push({tag,model:String(x.model||"").trim(),status:st,loc:String(x.loc||"").trim(),shelf:String(x.shelf||"").trim(),memo:String(x.memo||"").trim(),updated:String(x.updated||""),cleaned:String(x.cleaned||"").trim()});
+    out.push({tag,model:String(x.model||"").trim(),status:st,loc:String(x.loc||"").trim(),shelf:String(x.shelf||"").trim(),memo:String(x.memo||"").trim(),updated:String(x.updated||""),cleaned:CLEAN_NO.test(String(x.cleaned||"").trim())?"":String(x.cleaned||"").trim()});
   });
   return out;
 }
