@@ -252,40 +252,11 @@ const STATUS_COLOR = {"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修
 const KEY = "pc_inventory_demo_v1";
 
 /* ---------- データ ---------- */
-function sampleData(){
-  const d = (days)=> new Date(Date.now()-days*86400000).toISOString();
-  const mk = (tag,model,status,loc,memo="",days=10)=>({tag,model,status,loc,memo,updated:d(days),checked:null});
-  const items = [
-    mk("7K2M9P3","Dell Latitude 5440","在庫","倉庫A"),
-    mk("4HN8Q2R","Dell Latitude 5440","在庫","倉庫A"),
-    mk("9TX3B6W","Dell Latitude 5440","貸出中","営業部 山田","",3),
-    mk("2LD7V5C","Dell Latitude 5440","貸出中","総務部 佐藤","",20),
-    mk("6QF4Z8J","Dell Latitude 5440","修理中","サポート預け","液晶不良",2),
-    mk("3BR9K1M","Dell Latitude 7440","在庫","倉庫A"),
-    mk("8WC5T7N","Dell Latitude 7440","貸出中","開発部 田中","",15),
-    mk("1VJ6H4D","Dell Latitude 7440","貸出中","開発部 鈴木","",15),
-    mk("5GP2X9L","Dell OptiPlex 7010","在庫","倉庫B"),
-    mk("0NS8Y3F","Dell OptiPlex 7010","在庫","倉庫B"),
-    mk("D4M7R1K","Dell OptiPlex 7010","在庫","倉庫B"),
-    mk("H2C9W6B","Dell OptiPlex 7010","貸出中","受付","",40),
-    mk("J7T3Q5V","Dell OptiPlex 7010","廃棄","","2025年度 廃棄",200),
-    mk("PF3K8L2A","Lenovo ThinkPad L14 Gen4","在庫","倉庫A"),
-    mk("PF3K9M7B","Lenovo ThinkPad L14 Gen4","貸出中","経理部 高橋","",8),
-    mk("PF3L1N4C","Lenovo ThinkPad L14 Gen4","貸出中","経理部 伊藤","",8),
-    mk("PF3L2P6D","Lenovo ThinkPad L14 Gen4","貸出中","人事部 渡辺","",30),
-    mk("PF3L5Q9E","Lenovo ThinkPad L14 Gen4","修理中","メーカー修理中","キーボード",5),
-    mk("5CD2A18XQ1","HP ProBook 450 G10","在庫","倉庫B"),
-    mk("5CD2A18XQ2","HP ProBook 450 G10","貸出中","営業部 中村","",12),
-    mk("5CD2A18XQ3","HP ProBook 450 G10","廃棄","","バッテリー膨張",90),
-    mk("C02XK3LMD6","Apple MacBook Air M2","在庫","倉庫A"),
-    mk("C02XK3LMD7","Apple MacBook Air M2","貸出中","デザイン部 小林","",6),
-  ];
-  return {items, log:[{t:new Date().toISOString(),tag:"-",act:"サンプルデータを読み込み",note:`${items.length}台`}], minStock:{"Dell Latitude 5440":2,"Dell Latitude 7440":2,"Dell OptiPlex 7010":2,"Lenovo ThinkPad L14 Gen4":2}, stocktakeStart:null, isSample:true, lists:defaultLists()};
-}
-/* サンプルが1台でも残っている間だけ「サンプル扱い」（クラウドの本物データを上書きしないための安全策）。1台ずつ手で消した場合も解除する */
+/* 以前の版で最初に入っていた、架空のサンプル機器のタグ。サンプルが1台でも残っている端末からは送らない（本物の台帳を汚さないため） */
+const SAMPLE_TAGS=["7K2M9P3","4HN8Q2R","9TX3B6W","2LD7V5C","6QF4Z8J","3BR9K1M","8WC5T7N","1VJ6H4D","5GP2X9L","0NS8Y3F","D4M7R1K","H2C9W6B","J7T3Q5V","PF3K8L2A","PF3K9M7B","PF3L1N4C","PF3L2P6D","PF3L5Q9E","5CD2A18XQ1","5CD2A18XQ2","5CD2A18XQ3","C02XK3LMD6","C02XK3LMD7"];
 function sampleLeft(){
   if(!S || !S.isSample) return false;
-  const tags=new Set(sampleData().items.map(i=>i.tag));
+  const tags=new Set(SAMPLE_TAGS);
   if(S.items.some(i=>tags.has(i.tag))) return true;
   delete S.isSample; save();
   return false;
@@ -1095,11 +1066,11 @@ function shareLinks(){
 }
 function shareBoxHtml(){
   if(!syncOn()||isMember()) return "";
-  const L=shareLinks(), old=(SY.ver||1)<5;
+  const L=shareLinks(), old=(SY.ver||1)<MIN_VER;
   return `<div class="syncbox">
       <h3>👥 ほかの人と使う（共有リンク）</h3>
       <div class="muted">リンクを送るだけで、合言葉なしで使えます。<b>どちらのリンクを持っている人も、閲覧・編集・出庫入庫・新規登録ができます</b>（機器の削除・プルダウンの項目・最低在庫・棚卸の開始は、このアプリ（管理者）からだけ）。渡す相手に注意してください。</div>
-      ${old?`<div class="muted" style="color:var(--ng)">⚠ スプレッドシート側のコードが古いため、まだ使えません。Apps Script を最新のコード（版5）に更新してから、上の「今すぐ同期」を押してください。</div>`:""}
+      ${old?`<div class="muted" style="color:var(--ng)">⚠ スプレッドシート側のコードが古いため、まだ使えません。Apps Script を最新のコード（版6）に更新してから、上の「今すぐ同期」を押してください。</div>`:""}
       <div class="formgrid">
         <label class="full">スマホで読み取り・登録する人用（このアプリ）<input type="text" id="shApp" readonly value="${esc(L.app)}"></label>
         <label class="full">パソコンで見る・編集する人用（閲覧用ページ）<input type="text" id="shView" readonly value="${esc(L.view)}"></label>
@@ -1193,7 +1164,6 @@ function renderData(){
     <div class="muted">取り込みは「サービスタグ」列をキーに、あれば更新・なければ追加します。列名は 書き出したCSVと同じ（サービスタグ, 機種, 状態, 場所, メモ）にしてください。</div>
     <hr style="border:none;border-top:1px solid var(--line);margin:14px 0">
     <div class="toolbar">
-      <button id="resetSample">サンプルデータに戻す</button>
       <button id="clearAll" class="danger">すべて空にする</button>
     </div>
     <div id="dataMsg" class="muted"></div>`;
@@ -1235,21 +1205,16 @@ $("tab-data").addEventListener("click",async e=>{
   const id=e.target.id, msg=(t)=>{ $("dataMsg").textContent=t; };
   if(id==="csvOut") msg(await exportCsv());
   if(id==="csvInBtn") $("csvIn").click();
-  if(id==="resetSample"){
-    if(syncOn()){ alert("クラウド保存の連携中は使えません（サンプルが本物のデータを上書きするのを防ぐため）。先に「連携を解除」してください。"); return; }
-    if(confirm("現在のデータを破棄して、サンプルデータに戻します。よろしいですか？（プルダウンの項目は残ります）")){ const keep=S.lists; S=sampleData(); S.lists=keep; save(); renderAll(); $("result").innerHTML=""; }
-  }
-  if(id==="clearAll" && syncOn() && v3()){   // 版3：クラウドが正本なので、クラウドの台帳からも削除する
+  if(id==="clearAll" && syncOn()){   // スプレッドシートが正本なので、スプレッドシートの台帳からも削除する
     if(confirm("すべての機器を削除します。クラウド（スプレッドシート）の台帳からも削除されます（「日次バックアップ」シートに、その日の最初の書き込み前の状態が残ります）。元に戻せません。よろしいですか？")){
       S={items:[],log:S.log,minStock:S.minStock,stocktakeStart:null,lists:S.lists,base:S.base,fp:S.fp,logV:2,setRev:(S.setRev||0)+1,setSent:S.setSent||0}; addLog("-","すべて削除",""); save(); clearTimeout(syTimer); renderAll(); $("result").innerHTML="";
       pushNow(true,true);
     }
     return;
   }
-  if(id==="clearAll"){
-    if(confirm("すべての機器と履歴を削除します。元に戻せません。よろしいですか？")){
-      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:S.lists}; save(); renderAll(); $("result").innerHTML="";
-      if(syncOn() && confirm("クラウド（スプレッドシート）の台帳も空にしますか？\n（「日次バックアップ」シートに、その日の最初の送信前の状態が残ります）\n「キャンセル」を選ぶと、クラウド側は変えません。")) pushNow(true,true);
+  if(id==="clearAll"){   // つながっていない端末：この端末の中だけを空にする
+    if(confirm("この端末のすべての機器と履歴を削除します。元に戻せません。よろしいですか？")){
+      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:S.lists,logV:2}; save(); renderAll(); $("result").innerHTML="";
     }
   }
 });
@@ -1299,7 +1264,7 @@ const SY_ERR={
   empty_overwrite:"台帳が空のデータで上書きされるのを、サーバー側で止めました。",
   bad_request:"送った内容をサーバーが理解できませんでした。",
   server_error:"サーバー側でエラーが起きました。",
-  need_v5:"スプレッドシート側のコードが古いため、共有メンバーの登録を保存できません（この端末には残っています）。管理者に、Apps Script を最新のコード（版5）に更新してもらってください。"
+  need_v6:"スプレッドシート側のコードが古いため、同期を止めています（この端末の内容は残っています）。管理者が Apps Script を最新のコード（版6）に更新すると、自動で再開します。"
 };
 function syncOn(){ return !!(SY.url&&(SY.key||SY.member)); }
 function isMember(){ return !!(SY.url&&SY.member&&!SY.key); }   // 共有リンクで参加した端末（合言葉なし）
@@ -1326,19 +1291,13 @@ async function api(action,extra,creds){
     return j;
   }finally{ clearTimeout(to); }
 }
-function syncPayload(){
-  return {
-    items:S.items.map(i=>({tag:i.tag,model:i.model,status:i.status,loc:i.loc||"",shelf:i.shelf||"",memo:i.memo||"",updated:i.updated||"",checked:i.checked||""})),
-    log:S.log.slice(0,200), minStock:S.minStock||{}, stocktakeStart:S.stocktakeStart||"", lists:S.lists
-  };
-}
 const syErrText=(j)=>SY_ERR[j.error]||("送信できませんでした："+(j.message||j.error));
 
-/* ---------- 差分の同期（スプレッドシート側のコードが版3以上のとき） ----------
+/* ---------- 差分の同期（スプレッドシート側のコードは版6） ----------
    前回の同期で受け取った台帳を「基準」（S.base）として覚え、基準から変わった項目だけを送る。
    スプレッドシートは、複数の端末（このアプリ・閲覧画面・8Fなど）の変更をまとめた最新の台帳を返すので、それに置き換える。
    同じ機器の別々の項目を別の端末で変えても、両方残る。通信中にこの端末で変えた分は、受け取った台帳に重ねて、次の同期で送る */
-const v3=()=>(SY.ver||1)>=3;
+const MIN_VER=6;   // この版のアプリが前提とする、スプレッドシート側のコードの版
 const pickF=(i)=>({model:i.model||"",status:i.status||"",loc:i.loc||"",shelf:i.shelf||"",memo:i.memo||"",checked:i.checked||""});
 function baseOf(items){ const m={}; items.forEach(i=>{ m[i.tag]=pickF(i); }); return m; }
 function diffItems(base,items){
@@ -1371,7 +1330,7 @@ function mergeLogs(a,b){
 }
 function persistLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }   // 同期の結果の保存（送信の予約はしない）
 async function syncV3(force){
-  if(!S.base){   // 版3で初めて同期する：クラウドにあって、この端末にもある機器だけを基準にする（クラウドにしか無い機器を、消してしまわないため）
+  if(!S.base){   // 初めて同期する：スプレッドシートにあって、この端末にもある機器だけを基準にする（スプレッドシートにしか無い機器を、消してしまわないため）
     const p=await api("pull"); if(!p.ok) return p;
     const local=new Set(S.items.map(i=>i.tag)); S.base=baseOf(cleanList(p.items).filter(i=>local.has(i.tag))); persistLocal();
   }
@@ -1382,8 +1341,8 @@ async function syncV3(force){
   if(sendSet) data.settings={minStock:S.minStock||{},lists:S.lists,stocktakeStart:S.stocktakeStart||""};
   const j=await api("sync",{data});
   if(!j.ok) return j;
-  // 古いコードは、共有メンバーの新規登録を捨てる。受け取った台帳で置き換えると、この端末の登録まで消えるため、置き換えない
-  if(mem && (j.ver||1)<5) return {ok:false,error:"need_v5"};
+  // スプレッドシート側が古いときは、受け取った台帳で置き換えない（この端末の内容を残し、更新されたら送り直す）
+  if((j.ver||1)<MIN_VER) return {ok:false,error:"need_v6",ver:j.ver};
   const lk=(l)=>[l.t,l.tag,l.act,l.note].join("|"), sentKeys=new Set(sendLogs.map(lk));
   S.log.forEach(l=>{ if(l.p && sentKeys.has(lk(l))) delete l.p; });   // 送れた履歴の「未送信」の印を外す
   if(sendSet) S.setSent=setRev;
@@ -1411,7 +1370,7 @@ function applySharedSettings(j){
 async function pushNow(manual,force){
   if(!syncOn()||syBusy) return;
   if(sampleLeft()){ SY.lastErr="サンプルデータが残っているので送信を止めています。「スプレッドシートから復元」か「すべて空にする」をしてください。"; sySave(); renderSync(); return; }
-  if(!S.items.length && !force && !(v3() && S.base && !Object.keys(S.base).length)){ SY.lastErr="台帳が空のため送信を止めています（誤って上書きしないため）。"; sySave(); renderSync(); return; }
+  if(!S.items.length && !force && !(S.base && !Object.keys(S.base).length)){ SY.lastErr="台帳が空のため送信を止めています（誤って上書きしないため）。"; sySave(); renderSync(); return; }
   if(!SY.lastOk && !manual){ SY.lastErr="最初の1回は、データ画面の「今すぐ送信」か「復元」を押してください（クラウドの既存データを誤って上書きしないため）。"; sySave(); renderSync(); return; }
   if(!navigator.onLine){ renderSync(); return; }
   syBusy=true; SY.dirty=false; renderSync();
@@ -1420,21 +1379,15 @@ async function pushNow(manual,force){
       const p=await api("ping");
       if(!p.ok) throw Object.assign(new Error("api"),{j:p});
       SY.ver=p.ver||1;
-      const q=v3()?`スプレッドシートには、すでに ${p.rows} 台のデータがあります。\nこの端末の ${S.items.length} 台と合わせますか？（同じ機器で内容が違う項目は、この端末の内容になります）\n（スプレッドシートの内容だけにしたい場合は「キャンセル」して「復元」を使ってください）`
-        :`スプレッドシートには、すでに ${p.rows} 台のデータがあります。\nこの端末の ${S.items.length} 台で置き換えますか？\n（置き換えたくない場合は「キャンセル」して「復元」を使ってください）`;
+      const q=`スプレッドシートには、すでに ${p.rows} 台のデータがあります。\nこの端末の ${S.items.length} 台と合わせますか？（同じ機器で内容が違う項目は、この端末の内容になります）\n（スプレッドシートの内容だけにしたい場合は「キャンセル」して「復元」を使ってください）`;
       if(p.rows>0 && !confirm(q)){
         SY.dirty=true; SY.lastErr="最初の送信を取りやめました。"; syBusy=false; sySave(); renderSync(); return;
       }
     }
-    if(v3()){
-      const j=await syncV3(force);
-      if(j.ok){ SY.lastOk=nowIso(); SY.lastErr=""; SY.ver=j.ver||SY.ver; if(j.changed) renderAll(); }
-      else{ SY.dirty=true; SY.lastErr=syErrText(j); }
-    }else{
-      const j=await api("push",{force:!!force,data:syncPayload()});
-      if(j.ok){ SY.lastOk=nowIso(); SY.lastErr=""; SY.ver=j.ver||1; if(v3()){ S.base=baseOf(S.items); persistLocal(); } }   // 版3のコードに丸ごと送った直後は、この端末の台帳が基準
-      else{ SY.dirty=true; SY.lastErr=syErrText(j); }
-    }
+    const j=await syncV3(force);
+    if(j.ver) SY.ver=j.ver;
+    if(j.ok){ SY.lastOk=nowIso(); SY.lastErr=""; if(j.changed) renderAll(); }
+    else{ SY.dirty=true; SY.lastErr=syErrText(j); }
   }catch(e){ SY.dirty=true; SY.lastErr=e&&e.j?syErrText(e.j):netErr(e); }
   syBusy=false; sySave(); renderSync();
   if(SY.dirty && !SY.lastErr){ clearTimeout(syTimer); syTimer=setTimeout(()=>pushNow(),1000); }   // 送信中に変更があった分
@@ -1456,16 +1409,12 @@ async function restoreNow(joining){   // joining：共有リンクで参加す�
   if(!j.ok){ renderSync(); return syErrText(j); }
   const seen=new Set(), items=[];
   (j.items||[]).forEach(x=>{ const it=cleanItem(x); if(it&&!seen.has(it.tag)){ seen.add(it.tag); items.push(it); } });
-  if((j.ver||1)<2){   // 古いコードは、棚番を保存・返信しない。端末にある棚番を、同じタグに引き継ぐ
-    const ls=new Map(S.items.map(i=>[i.tag,i.shelf||""]));
-    items.forEach(it=>{ if(!it.shelf&&ls.get(it.tag)) it.shelf=ls.get(it.tag); });
-  }
   SY.ver=j.ver||1; sySave();
   if(!items.length && !joining){ renderSync(); return "スプレッドシートに台帳データがありません（復元できるものがありません）。"; }
   if(!joining && !confirm(`この端末のデータ（${S.items.length}台）を、スプレッドシートの内容（${items.length}台）で置き換えます。よろしいですか？`)){ renderSync(); return "復元をキャンセルしました。"; }
   const log=(Array.isArray(j.log)?j.log:[]).slice(0,200).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")}));
   let minStock={}; if(j.minStock&&typeof j.minStock==="object") Object.keys(j.minStock).forEach(k=>{ const n=parseInt(j.minStock[k],10); if(n>0) minStock[k]=n; });
-  // 古いApps Scriptは lists を返さない → その場合はこの端末の項目を残す
+  // プルダウンの項目がまだ一度も保存されていないときは、この端末の項目を残す
   S={items,log,minStock,base:baseOf(items),stocktakeStart:j.stocktakeStart||null,lastBackup:S.lastBackup,lists:(j.lists&&typeof j.lists==="object")?normLists(j.lists):S.lists,fp:j.fp||null,logV:2,setRev:0,setSent:0};
   save(); clearTimeout(syTimer);
   SY.dirty=false; SY.lastOk=nowIso(); SY.lastErr=""; sySave();
@@ -1478,20 +1427,18 @@ function syncState(){
   if(syBusy) return {cls:"",t:"☁ 通信中…"};
   if(SY.lastErr) return {cls:"err",t:"☁ 保存できていません：タップして確認"};
   if(SY.dirty) return {cls:"",t:"☁ 送信待ち"+(navigator.onLine?"":"（オフライン）")};
-  return {cls:"ok",t:(isMember()?"👥 共有中・同期済み ":(v3()?"☁ 同期済み ":"☁ 保存済み "))+fmt(SY.lastOk)};
+  return {cls:"ok",t:(isMember()?"👥 共有中・同期済み ":"☁ 同期済み ")+fmt(SY.lastOk)};
 }
 function renderSync(){
   const s=syncState(), bar=$("syncBar");
   bar.className="syncbar "+s.cls; bar.textContent=s.t;
   const d=$("syDetail");
-  const shelfWarn=(syncOn()&&SY.ver&&SY.ver<2&&S.items.some(i=>i.shelf))?"　⚠ 棚番をクラウドに保存するには、スプレッドシート側のコードの更新が必要です（今は、この端末にだけ保存されています）。":"";
-  const viewWarn=(syncOn()&&!isMember()&&SY.ver&&SY.ver<5)?"　ℹ ほかの人と使う（共有リンク）には、スプレッドシート側のコードを最新（版5）に更新してください。":"";
-  const verNote=(syncOn()&&!isMember()&&SY.ver)?`　（スプレッドシート側のコード：版${SY.ver}${SY.ver<6?"。最新は版6です。貼り替えると同期が軽くなります":""}）`:"";   // 貼り替えが済んだかを、ここで確かめられる
-  if(d) d.textContent=!syncOn()?"":(SY.lastErr?"⚠ "+SY.lastErr:(SY.lastOk?"最後に保存できた時刻："+fmt(SY.lastOk):"まだ1回も送信していません。"))+shelfWarn+viewWarn+verNote;
+  const verNote=(syncOn()&&!isMember()&&SY.ver)?`　（スプレッドシート側のコード：版${SY.ver}${SY.ver<MIN_VER?"。版6に更新してください（更新するまで同期できません）":""}）`:"";   // 貼り替えが済んだかを、ここで確かめられる
+  if(d) d.textContent=!syncOn()?"":(SY.lastErr?"⚠ "+SY.lastErr:(SY.lastOk?"最後に保存できた時刻："+fmt(SY.lastOk):"まだ1回も送信していません。"))+verNote;
 }
 $("syncBar").addEventListener("click",()=>showTab("data"));
 window.addEventListener("online",()=>{ if(SY.dirty) pushNow(); });
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden && (SY.dirty || (syncOn() && v3() && SY.lastOk && Date.now()-new Date(SY.lastOk).getTime()>30000))) pushNow(); });
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden && (SY.dirty || (syncOn() && SY.lastOk && Date.now()-new Date(SY.lastOk).getTime()>30000))) pushNow(); });
 
 $("tab-data").addEventListener("click",async e=>{
   const id=e.target.id; if(!id||id.slice(0,2)!=="sy") return;
@@ -1508,7 +1455,7 @@ $("tab-data").addEventListener("click",async e=>{
       if(p.role && p.role!=="owner"){ msg("この合言葉は、在庫管理アプリでは使えません。スプレッドシートの Apps Script に書いた KEY を入れてください。"); return; }
       const changed=(url!==SY.url||key!==SY.key);
       SY.url=url; SY.key=key; SY.ver=p.ver||1; if(changed){ SY.lastOk=null; SY.dirty=false; } SY.lastErr=""; sySave(); renderSync();
-      msg(`接続できました（スプレッドシート「${p.sheet}」・台帳 ${p.rows} 台）。`+(p.rows>0&&(sampleLeft()||!S.items.length)?" 既にデータがあります。「スプレッドシートから復元」を押してください。":" 次に「今すぐ送信」を押すと、この端末のデータを送ります。"));
+      msg(`接続できました（スプレッドシート「${p.sheet}」・台帳 ${p.rows} 台）。`+((p.ver||1)<MIN_VER?`⚠ スプレッドシート側のコードが版${p.ver||1}です。版6に更新するまで同期できません。`:"")+(p.rows>0&&(sampleLeft()||!S.items.length)?" 既にデータがあります。「スプレッドシートから復元」を押してください。":" 次に「今すぐ送信」を押すと、この端末のデータを送ります。"));
     }catch(err){ msg(netErr(err)); }
   }
   if(id==="syPush"){
@@ -1773,7 +1720,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-123008";
+const BUILD="20261128-124157";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
@@ -1797,7 +1744,7 @@ async function joinFromLink(u){
     showResult("","<h3>共有の台帳に接続しています…</h3>");
     let p;
     try{ p=await api("ping",{},{url:u,key:""}); }catch(e){ showResult("ng",`<h3>接続できませんでした</h3><div>${esc(netErr(e))}</div>`); return; }
-    if(!p.ok || (p.ver||1)<5){ showResult("ng","<h3>まだ参加できません</h3><div>スプレッドシート側のコードが古いため、共有メンバーの登録を受け付けられません。管理者に、Apps Script を最新のコード（版5）に更新してもらってください。</div>"); return; }
+    if(!p.ok || (p.ver||1)<MIN_VER){ showResult("ng","<h3>まだ参加できません</h3><div>スプレッドシート側のコードが古いため、参加できません。管理者に、Apps Script を最新のコード（版6）に更新してもらってください。</div>"); return; }
     if(S.items.length && !sampleLeft() && !confirm(`この端末のデータ（${S.items.length}台）を、共有の台帳（${p.rows}台）で置き換えます。よろしいですか？\n（必要なら「キャンセル」して、先に「データ」タブでCSVに書き出してください）`)){ $("result").innerHTML=""; return; }
     clearTimeout(syTimer);
     SY={url:u,key:"",member:true,name:SY.name||"",dirty:false,lastOk:null,lastErr:"",ver:p.ver}; sySave();
@@ -1837,8 +1784,8 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkUpd
 renderAll();
 setMode("lookup");
 const joinPending=needJoin();   // 共有リンクで開いた（まだ参加していない）：参加の手続きで台帳を読み込むので、先に送らない
-if(!joinPending && (SY.dirty || (syncOn() && v3() && SY.lastOk))) pushNow();   // 前回送れなかった分の再送。版3では、ほかの端末（閲覧画面・8F）の変更も取り込む
-setInterval(()=>{ if(!document.hidden && syncOn() && v3() && SY.lastOk && !syBusy && Date.now()-new Date(SY.lastOk).getTime()>120000) pushNow(); },30000);   // 開いている間は2分ごと
+if(!joinPending && (SY.dirty || (syncOn() && SY.lastOk))) pushNow();   // 前回送れなかった分の再送と、ほかの端末（閲覧画面・共有メンバー）の変更の取り込み
+setInterval(()=>{ if(!document.hidden && syncOn() && SY.lastOk && !syBusy && Date.now()-new Date(SY.lastOk).getTime()>120000) pushNow(); },30000);   // 開いている間は2分ごと
 if(joinPending) joinFromLink().then(()=>checkUpdate(true)); else checkUpdate(true);
 </script>
 </body>

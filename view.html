@@ -245,9 +245,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 <script>
 "use strict";
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
-   合言葉は使わない（版4〜）。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。
-   CFG.key は、古い共有リンク・設定に入っていた合言葉。スプレッドシート側が版3のときだけ使い、版4で断られたら、合言葉なしでやり直して消す */
-const BUILD="20261128-123008";
+   合言葉は使わない。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。スプレッドシート側のコードは版6が前提 */
+const MIN_VER=6;
+const BUILD="20261128-124157";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -335,30 +335,22 @@ if(TOUCH){
   });
 }
 
-let CFG=Object.assign({url:"",key:""},lsGet(CFG_KEY)||{});
+let CFG=Object.assign({url:""},lsGet(CFG_KEY)||{}); delete CFG.key;   // 以前の版の設定に残った合言葉は使わない
 let DATA=lsGet(CACHE_KEY);                    // {items,minStock,savedAt,fetchedAt}
 const view={tab:"models",q:"",st:"",model:"",loc:"",limit:200,lq:"",llimit:200,err:"",loading:false};
 
 /* ---------- 通信 ---------- */
-async function post(url,key,action,extra){
+async function post(url,action,extra){
   const ctl=new AbortController(), to=setTimeout(()=>ctl.abort(),25000);
   try{
-    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign(key?{key}:{},{action},extra||{})),signal:ctl.signal,redirect:"follow",credentials:"omit",cache:"no-store"});
+    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify(Object.assign({action},extra||{})),signal:ctl.signal,redirect:"follow",credentials:"omit",cache:"no-store"});
     const text=await res.text(); let j;
     try{ j=JSON.parse(text); }catch(_){ const e=new Error("not_json"); e.code="not_json"; throw e; }
     return j;
   }finally{ clearTimeout(to); }
 }
-async function api(action,creds,extra){
-  const c=creds||CFG;
-  let j=await post(c.url,c.key,action,extra);
-  if(j&&!j.ok&&j.error==="bad_key"&&c.key){   // 古い合言葉が残っていて、スプレッドシート側が版4（合言葉なし）になっていた：合言葉なしでやり直す（断られた要求は、何も書き込まれていない）
-    j=await post(c.url,"",action,extra);
-    if(j&&j.ok){ c.key=""; if(c===CFG) lsSet(CFG_KEY,CFG); }
-  }
-  return j;
-}
-const ERR={read_only:"このリンクでは、まだ編集できません。スプレッドシート側の Apps Script を、最新のコード（版5）に更新してください。",bad_key:"スプレッドシート側のコードが古いため、読み込めません。Apps Script を最新のコード（版5）に更新してください（共有リンクをもらった人は、共有した人に伝えてください）。",key_not_set:"スプレッドシート側の KEY が初期値のままです。",bad_request:"読み込みの要求が正しくありません。",server_error:"スプレッドシート側でエラーが起きました。"};
+async function api(action,creds,extra){ return post((creds||CFG).url,action,extra); }
+const ERR={bad_key:"スプレッドシート側のコードが古いため、読み込めません。Apps Script を最新のコード（版6）に更新してください（共有リンクをもらった人は、共有した人に伝えてください）。",key_not_set:"スプレッドシート側の KEY が初期値のままです。",bad_request:"読み込みの要求が正しくありません。",server_error:"スプレッドシート側でエラーが起きました。"};
 const errText=(j)=>ERR[j.error]||("読み込めませんでした："+(j.message||j.error));
 function netErr(e){
   if(e&&e.code==="not_json") return "応答を読めませんでした。URLの間違い、または Apps Script の公開範囲（アクセスできるユーザー＝全員）を確認してください。";
@@ -379,7 +371,7 @@ function buildData(j){
     role:String(j.role||""),ver:Number(j.ver)||1,lists:(j.lists&&typeof j.lists==="object")?j.lists:null,fp:String(j.fp||""),
     log:Array.isArray(j.log)?j.log.slice(0,500).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")})):null};
 }
-const canEdit=()=>!!(DATA&&(DATA.role==="owner"||DATA.role==="editor")&&(DATA.ver||1)>=3);
+const canEdit=()=>!!(DATA&&(DATA.role==="owner"||DATA.role==="editor")&&(DATA.ver||1)>=MIN_VER);
 async function refresh(){
   if(!CFG.url||view.loading) return;
   view.loading=true; renderBanner();
@@ -400,7 +392,7 @@ function renderBanner(){
   if(view.loading) b.innerHTML=`<div class="banner" style="background:var(--accent-bg);color:var(--accent)">最新のデータを読み込んでいます…</div>`;
   else if(view.ok) b.innerHTML=`<div class="banner ok">${esc(view.ok)}</div>`;
   else if(view.err) b.innerHTML=`<div class="banner err">最新を取得できませんでした：${esc(view.err)}${DATA?`<br>保存してある ${esc(fmt(DATA.fetchedAt))} 時点のデータを表示しています。`:""}</div>`;
-  else if(DATA&&(DATA.role==="owner"||DATA.role==="editor")&&(DATA.ver||1)<3) b.innerHTML=`<div class="banner">スプレッドシート側のコードが古いため、今は読み取りだけです。編集するには、Apps Script を最新のコード（版5）に更新してください。</div>`;
+  else if(DATA&&(DATA.ver||1)<MIN_VER) b.innerHTML=`<div class="banner">スプレッドシート側のコードが古いため（版${DATA.ver||1}）、今は読み取りだけです。管理者が Apps Script を最新のコード（版6）に更新すると、編集できるようになります。</div>`;
   else b.innerHTML="";
 }
 function renderRole(){
@@ -464,7 +456,7 @@ function renderList(){
 /* 履歴：だれが・いつ・何をしたか（新しい順。スプレッドシートの「履歴」シートと同じ内容） */
 function renderLog(){
   const box=$("logbox");
-  if(!DATA.log){ $("lcount").textContent=""; box.innerHTML=`<div class="empty">履歴は、「↻ 最新に更新」を押すと表示されます（スプレッドシート側のコードが版5以降のとき）。</div>`; return; }
+  if(!DATA.log){ $("lcount").textContent=""; box.innerHTML=`<div class="empty">履歴は、「↻ 最新に更新」を押すと表示されます。</div>`; return; }
   const q=norm(view.lq.trim());
   const all=DATA.log.filter(l=>!q||norm(l.tag+" "+l.act+" "+l.note).includes(q)), shown=all.slice(0,view.llimit);
   $("lcount").textContent=`${all.length} 件（新しい順。スプレッドシートには最新の500件まで残ります）${all.length>shown.length?`　先頭 ${shown.length} 件を表示`:""}`;
@@ -608,15 +600,15 @@ $("sGo").addEventListener("click",async()=>{
   if(!URL_RE.test(url)){ m.textContent="URLの形が違います。https://script.google.com/macros/s/…/exec で終わるURLを入れてください。"; return; }
   m.textContent="接続しています…";
   try{
-    const j=await api("pull",{url,key:""});
+    const j=await api("pull",{url});
     if(!j.ok){ m.textContent=errText(j); return; }
-    CFG={url,key:"",name:CFG.name||""}; lsSet(CFG_KEY,CFG);
+    CFG={url,name:CFG.name||""}; lsSet(CFG_KEY,CFG);
     DATA=buildData(j); lsSet(CACHE_KEY,DATA);
     view.err=""; m.textContent=""; renderAll();
   }catch(e){ m.textContent=netErr(e); }
 });
 $("bCfg").addEventListener("click",()=>{
-  if(confirm("接続設定を消して、最初の画面に戻ります（スプレッドシートのデータは消えません）。よろしいですか？")){ CFG={url:"",key:""}; DATA=null; lsDel(CFG_KEY); lsDel(CACHE_KEY); view.err=""; $("sUrl").value=""; renderAll(); }
+  if(confirm("接続設定を消して、最初の画面に戻ります（スプレッドシートのデータは消えません）。よろしいですか？")){ CFG={url:""}; DATA=null; lsDel(CFG_KEY); lsDel(CACHE_KEY); view.err=""; $("sUrl").value=""; renderAll(); }
 });
 
 /* 共有リンク（接続先のURLを、ページのアドレスの「#」以降に入れる。この部分は、サーバーには送られない） */
@@ -629,9 +621,8 @@ $("bShare").addEventListener("click",async()=>{
   $("shareMsg").textContent=""; const w=$("shareWarn"); w.hidden=true; w.className="banner";
   openDlg($("shareDlg"));
   try{
-    const p=await post(CFG.url,"","ping");   // リンクを開いた人と同じ条件（合言葉なし）で開けるかを確かめる
-    if(p&&!(p.ok&&(p.ver||1)>=4)){ w.hidden=false; w.className="banner err"; w.textContent="スプレッドシート側のコードが古いため、どちらのリンクも、まだ使えません。先に Apps Script を最新のコード（版5）に更新してください。"; }
-    else if(p&&p.ok&&(p.ver||1)<5){ w.hidden=false; w.className="banner"; w.textContent="スマホ用のリンク（新規登録）は、Apps Script を最新のコード（版5）に更新するまで使えません（パソコン用のリンクは使えます）。"; }
+    const p=await post(CFG.url,"ping");   // リンクを開いた人と同じ条件（合言葉なし）で開けるかを確かめる
+    if(p&&!(p.ok&&(p.ver||1)>=MIN_VER)){ w.hidden=false; w.className="banner err"; w.textContent="スプレッドシート側のコードが古いため、リンクを開いた人は、まだ使えません。先に Apps Script を最新のコード（版6）に更新してください。"; }
   }catch(e){}
 });
 async function copyField(id,label){
@@ -647,10 +638,9 @@ $("shareClose").addEventListener("click",()=>$("shareDlg").close());
   try{
     const o=JSON.parse(unb64u(m[1]));
     if(o&&URL_RE.test(String(o.u))){
-      const k=String(o.k||"");   // 古い共有リンクには合言葉が入っている（スプレッドシート側が版3のときだけ使う）
-      if(!CFG.url||CFG.url===o.u||confirm("共有リンクの接続先に切り替えますか？（今の設定は置き換わります）")){
+      if(!CFG.url||CFG.url===o.u||confirm("共有リンクの接続先に切り替えますか？（今の設定は置き換わります）")){   // 以前の共有リンクに入っていた合言葉は使わない
         if(CFG.url!==o.u){ DATA=null; lsDel(CACHE_KEY); }
-        CFG={url:o.u,key:k.length>=12?k:"",name:CFG.name||""}; lsSet(CFG_KEY,CFG);
+        CFG={url:o.u,name:CFG.name||""}; lsSet(CFG_KEY,CFG);
       }
     }
   }catch(e){}
