@@ -73,6 +73,14 @@ input[type=text],input[type=search],input[type=password],select{font:inherit;pad
 .lrow .c-memo,.lrow .c-loc,.lrow .c-shelf{word-break:break-all}
 .lrow .c-upd{font-size:12px;color:var(--sub)}
 .more{text-align:center;padding:12px}
+/* 履歴：PCは表の形、スマホはカード */
+.filters.logf{grid-template-columns:1fr}   /* 狭い画面の .filters（2列）より優先 */
+.ghead,.grow{display:grid;grid-template-columns:132px 110px 120px 1fr;gap:10px;align-items:start;padding:7px 10px}
+.ghead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line)}
+.grow{border-bottom:1px solid var(--line);font-size:14px}
+.grow .g-t{font-size:12px;color:var(--sub)}
+.grow .g-note{word-break:break-all}
+.grow a.tag{color:var(--accent);text-decoration:none}
 .empty{padding:24px;text-align:center;color:var(--sub)}
 [tabindex="-1"]:focus{outline:none}
 dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);max-width:520px;width:calc(100% - 32px);padding:16px}
@@ -120,6 +128,9 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .lrow .c-shelf::before{content:"棚番：";color:var(--sub)}
   .lrow .c-memo::before{content:"メモ："}
   .tabs button{flex:1}
+  .ghead{display:none}
+  .grow{grid-template-columns:auto 1fr;grid-template-areas:"t act" "tag tag" "note note";gap:2px 8px;padding:9px 4px}
+  .grow .g-t{grid-area:t}.grow .g-act{grid-area:act;font-weight:600}.grow .g-tag{grid-area:tag}.grow .g-note{grid-area:note;font-size:13px;color:var(--sub)}
 }
 </style>
 </head>
@@ -153,7 +164,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     </div>
     <div class="stats" id="stats"></div>
     <div class="card" style="padding:10px 14px">
-      <div class="tabs"><button data-tab="models" class="on">機種別</button><button data-tab="list">一覧</button></div>
+      <div class="tabs"><button data-tab="models" class="on">機種別</button><button data-tab="list">一覧</button><button data-tab="log">履歴</button></div>
       <div id="tab-models"></div>
       <div id="tab-list" hidden>
         <div class="filters">
@@ -163,6 +174,11 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
         <div id="selbar" class="selbar" hidden></div>
         <div class="muted" id="fcount" style="margin-bottom:4px"></div>
         <div id="listbox"></div>
+      </div>
+      <div id="tab-log" hidden>
+        <div class="filters logf"><input type="search" id="lq" placeholder="サービスタグ・操作・内容・名前で検索"></div>
+        <div class="muted" id="lcount" style="margin-bottom:4px"></div>
+        <div id="logbox"></div>
       </div>
     </div>
     <div class="muted foot" id="foot">このページは閲覧専用です。登録・編集は、在庫管理アプリで行います。</div>
@@ -215,7 +231,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
    合言葉は使わない（版4〜）。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。
    CFG.key は、古い共有リンク・設定に入っていた合言葉。スプレッドシート側が版3のときだけ使い、版4で断られたら、合言葉なしでやり直して消す */
-const BUILD="20261024-144110";
+const BUILD="20261128-121658";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -234,7 +250,7 @@ const badge=(st)=>`<span class="badge b-${st}">${st}</span>`;
 
 let CFG=Object.assign({url:"",key:""},lsGet(CFG_KEY)||{});
 let DATA=lsGet(CACHE_KEY);                    // {items,minStock,savedAt,fetchedAt}
-const view={tab:"models",q:"",st:"",model:"",loc:"",limit:200,err:"",loading:false};
+const view={tab:"models",q:"",st:"",model:"",loc:"",limit:200,lq:"",llimit:200,err:"",loading:false};
 
 /* ---------- 通信 ---------- */
 async function post(url,key,action,extra){
@@ -273,15 +289,17 @@ function cleanItems(arr){
 }
 function buildData(j){
   return {items:cleanItems(j.items),minStock:(j.minStock&&typeof j.minStock==="object")?j.minStock:{},savedAt:String(j.savedAt||""),fetchedAt:new Date().toISOString(),
-    role:String(j.role||""),ver:Number(j.ver)||1,lists:(j.lists&&typeof j.lists==="object")?j.lists:null};
+    role:String(j.role||""),ver:Number(j.ver)||1,lists:(j.lists&&typeof j.lists==="object")?j.lists:null,fp:String(j.fp||""),
+    log:Array.isArray(j.log)?j.log.slice(0,500).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")})):null};
 }
 const canEdit=()=>!!(DATA&&(DATA.role==="owner"||DATA.role==="editor")&&(DATA.ver||1)>=3);
 async function refresh(){
   if(!CFG.url||view.loading) return;
   view.loading=true; renderBanner();
   try{
-    const j=await api("pull");
+    const j=await api("pull",null,DATA&&DATA.fp?{since:DATA.fp}:null);   // 版6：前回の「指紋」を送り、変化がなければ台帳を受け取らない
     if(!j.ok){ view.err=errText(j); }
+    else if(j.unchanged&&DATA){ DATA.fetchedAt=new Date().toISOString(); DATA.savedAt=String(j.savedAt||DATA.savedAt); DATA.role=String(j.role||DATA.role); DATA.ver=Number(j.ver)||DATA.ver; lsSet(CACHE_KEY,DATA); view.err=""; }
     else{
       DATA=buildData(j); lsSet(CACHE_KEY,DATA); view.err="";
     }
@@ -309,8 +327,8 @@ function renderAll(){
   if(!configured){ $("meta").textContent=""; return; }
   renderBanner();
   $("meta").textContent=DATA?`最終保存 ${fmt(DATA.savedAt)||"—"} ／ 取得 ${fmt(DATA.fetchedAt)}`:"";
-  if(!DATA){ $("stats").innerHTML=""; $("tab-models").innerHTML=`<div class="empty">${view.loading?"読み込み中…":"データがありません。「最新に更新」を押してください。"}</div>`; $("listbox").innerHTML=""; return; }
-  renderRole(); renderStats(); renderModels(); renderFilters(); renderList(); fillLists();
+  if(!DATA){ $("stats").innerHTML=""; $("tab-models").innerHTML=`<div class="empty">${view.loading?"読み込み中…":"データがありません。「最新に更新」を押してください。"}</div>`; $("listbox").innerHTML=""; $("logbox").innerHTML=""; return; }
+  renderRole(); renderStats(); renderModels(); renderFilters(); renderList(); renderLog(); fillLists();
 }
 function renderStats(){
   const it=DATA.items, n=(s)=>it.filter(i=>i.status===s).length;
@@ -354,6 +372,19 @@ function renderList(){
   $("listbox").innerHTML=`<div class="lhead"><span>サービスタグ</span><span>機種</span><span>状態</span><span>場所／使用者</span><span>棚番</span><span>メモ</span><span>更新</span></div>`
     +shown.map(rowHtml).join("")
     +(all.length>shown.length?`<div class="more"><button id="bMore">さらに ${Math.min(200,all.length-shown.length)} 件を表示</button></div>`:"");
+}
+
+/* 履歴：だれが・いつ・何をしたか（新しい順。スプレッドシートの「履歴」シートと同じ内容） */
+function renderLog(){
+  const box=$("logbox");
+  if(!DATA.log){ $("lcount").textContent=""; box.innerHTML=`<div class="empty">履歴は、「↻ 最新に更新」を押すと表示されます（スプレッドシート側のコードが版5以降のとき）。</div>`; return; }
+  const q=norm(view.lq.trim());
+  const all=DATA.log.filter(l=>!q||norm(l.tag+" "+l.act+" "+l.note).includes(q)), shown=all.slice(0,view.llimit);
+  $("lcount").textContent=`${all.length} 件（新しい順。スプレッドシートには最新の500件まで残ります）${all.length>shown.length?`　先頭 ${shown.length} 件を表示`:""}`;
+  if(!all.length){ box.innerHTML=`<div class="empty">該当する履歴はありません。</div>`; return; }
+  box.innerHTML=`<div class="ghead"><span>日時</span><span>サービスタグ</span><span>操作</span><span>内容</span></div>`
+    +shown.map(l=>`<div class="grow"><span class="g-t">${esc(fmt(l.t))}</span><span class="g-tag">${l.tag&&l.tag!=="-"?`<a href="#" class="tag" data-logtag="${esc(l.tag)}" title="一覧でこの機器を表示">${esc(l.tag)}</a>`:"—"}</span><span class="g-act">${esc(l.act)}</span><span class="g-note">${esc(l.note)}</span></div>`).join("")
+    +(all.length>shown.length?`<div class="more"><button id="bLogMore">さらに ${Math.min(200,all.length-shown.length)} 件を表示</button></div>`:"");
 }
 
 function rowHtml(i){
@@ -454,13 +485,19 @@ $("listbox").addEventListener("change",e=>{
 $("listbox").addEventListener("click",e=>{ const b=e.target.closest("[data-edit]"); if(b) openEdit(b.dataset.edit); });
 
 /* ---------- 操作 ---------- */
-function showTab(t){ view.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("tab-models").hidden=t!=="models"; $("tab-list").hidden=t!=="list"; }
+function showTab(t){ view.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("tab-models").hidden=t!=="models"; $("tab-list").hidden=t!=="list"; $("tab-log").hidden=t!=="log"; }
 document.querySelector(".tabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab); });
 $("tab-models").addEventListener("click",e=>{ const r=e.target.closest(".mrow"); if(!r) return; view.model=r.dataset.model==="（機種未設定）"?"":r.dataset.model; view.st=""; view.q=""; view.loc=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0,behavior:"smooth"}); });
 $("fq").addEventListener("input",e=>{ view.q=e.target.value; view.limit=200; renderList(); });
 ["fst","fmodel","floc"].forEach(id=>$(id).addEventListener("change",e=>{ view[{fst:"st",fmodel:"model",floc:"loc"}[id]]=e.target.value; view.limit=200; renderList(); }));
 $("listbox").addEventListener("click",e=>{ if(e.target.id==="bMore"){ view.limit+=200; renderList(); } });
 $("bRefresh").addEventListener("click",()=>{ view.ok=""; refresh(); });
+$("lq").addEventListener("input",e=>{ view.lq=e.target.value; view.llimit=200; renderLog(); });
+$("logbox").addEventListener("click",e=>{
+  const a=e.target.closest("[data-logtag]");
+  if(a){ e.preventDefault(); view.q=a.dataset.logtag; view.st=""; view.model=""; view.loc=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0}); return; }   // その機器を一覧で表示
+  if(e.target.id==="bLogMore"){ view.llimit+=200; renderLog(); }
+});
 
 $("bCsv").addEventListener("click",()=>{
   if(!DATA) return;

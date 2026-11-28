@@ -273,11 +273,12 @@ function sampleLeft(){
 }
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)); }catch(e){ S = null; }
-if(!S || !Array.isArray(S.items)) S = sampleData();
+const freshS = !S || !Array.isArray(S.items);   // この端末で初めて開いた
+if(freshS) S = {items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2};   // 架空のサンプル機器は出さず、空から始める
 S.minStock = S.minStock || {};
 /* プルダウンの項目（機種・保管場所／使用者・メモ）。未設定のときだけ例を入れる。「データ」タブで編集できる */
 function defaultLists(){
-  return {model:[], shelf:[], loc:["倉庫A","倉庫B","総務部","メーカー修理中"], memo:["液晶不良","キーボード不良","バッテリー劣化","要初期化","廃棄予定"]};
+  return {model:[], shelf:[], loc:[], memo:[]};   // 例は入れない（管理者が「データ」タブで設定し、共有メンバーには自動で配られる）
 }
 function normLists(x){
   if(!x || typeof x!=="object") return defaultLists();
@@ -291,6 +292,14 @@ function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} 
 const SYNC_KEY = "pc_inventory_sync_v1";
 let SY = {url:"", key:"", member:false, name:"", dirty:false, lastOk:null, lastErr:""};   // member：共有リンクで参加した端末（合言葉なし）
 try{ const x=JSON.parse(localStorage.getItem(SYNC_KEY)); if(x && typeof x==="object") SY=Object.assign(SY,x); }catch(e){}
+/* 同期の軽量化の準備（1回だけ）：まだスプレッドシートに送っていない可能性がある履歴に「未送信」の印を付ける。
+   管理者の端末は、設定（項目・最低在庫・棚卸）を1回だけ送り直す（以前は毎回送っていたため） */
+if(S.logV!==2){
+  const since=SY.lastOk?new Date(new Date(SY.lastOk).getTime()-600000).toISOString():"";   // 念のため最後の同期の10分前から（重複はスプレッドシート側で除かれる）
+  S.log.forEach(l=>{ if(!since||String(l.t)>since) l.p=1; });
+  if(SY.key) S.setRev=(S.setRev||0)+1;
+  S.logV=2; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
+}
 function sySave(){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); }catch(e){} }
 
 /* ---------- 共通 ---------- */
@@ -304,9 +313,11 @@ function fmt(iso){
 }
 const normTag = (s)=>String(s||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 const find = (tag)=>S.items.find(i=>i.tag===tag);
+/* 管理者が設定（プルダウンの項目・最低在庫・棚卸の開始）を変えた：次の同期で、設定を送る */
+function markSettings(){ S.setRev=(S.setRev||0)+1; }
 function addLog(tag,act,note=""){
   if(SY.member&&!SY.key) note+=`（${SY.name||"共有メンバー"}）`;   // 共有メンバーの操作は、誰がしたかを残す
-  S.log.unshift({t:nowIso(),tag,act,note}); if(S.log.length>500) S.log.length=500;
+  S.log.unshift({t:nowIso(),tag,act,note,p:1}); if(S.log.length>500) S.log.length=500;   // p：まだスプレッドシートに送っていない
 }
 function badge(st){ return `<span class="badge b-${st}">${st}</span>`; }
 let audioCtx=null;
@@ -429,7 +440,7 @@ function offerAddToList(listKey,value){
   if(confirm(`「${value}」は、${label}のプルダウンの項目にありません。
 項目に追加しますか？
 （追加すると、次回から候補に出ます）`)){
-    S.lists[listKey]=S.lists[listKey]||[]; S.lists[listKey].push(value); save(); remountBulkPicks(); renderData();
+    S.lists[listKey]=S.lists[listKey]||[]; S.lists[listKey].push(value); markSettings(); save(); remountBulkPicks(); renderData();
   }else addDeclined.add(k);
 }
 function remountBulkPicks(){   // 一括入荷の欄：入力中の値を保ったまま、候補だけ更新
@@ -834,7 +845,7 @@ $("editForm").addEventListener("submit",(ev)=>{
 /* ---------- 棚卸 ---------- */
 function startStocktake(confirmFirst=true){
   if(confirmFirst && !confirm("棚卸をやり直します。これまでの確認状況はリセットされます。よろしいですか？")) return;
-  S.stocktakeStart=nowIso();
+  S.stocktakeStart=nowIso(); markSettings();
   S.items.forEach(i=>i.checked=null);
   addLog("-","棚卸開始"); save(); renderAll();
 }
@@ -903,7 +914,7 @@ $("tab-models").addEventListener("click",e=>{
 });
 $("tab-models").addEventListener("change",e=>{
   const m=e.target.dataset.min; if(m===undefined) return;
-  S.minStock[m]=Math.max(0,parseInt(e.target.value,10)||0); save(); renderModels();
+  S.minStock[m]=Math.max(0,parseInt(e.target.value,10)||0); markSettings(); save(); renderModels();
 });
 
 let ledgerQ="", ledgerStatus="", ledgerModel="";
@@ -1135,7 +1146,7 @@ $("tab-data").addEventListener("click",async e=>{
   }
   if(id==="clearAll" && syncOn() && v3()){   // 版3：クラウドが正本なので、クラウドの台帳からも削除する
     if(confirm("すべての機器を削除します。クラウド（スプレッドシート）の台帳からも削除されます（「日次バックアップ」シートに、その日の最初の書き込み前の状態が残ります）。元に戻せません。よろしいですか？")){
-      S={items:[],log:S.log,minStock:S.minStock,stocktakeStart:null,lists:S.lists,base:S.base}; addLog("-","すべて削除",""); save(); clearTimeout(syTimer); renderAll(); $("result").innerHTML="";
+      S={items:[],log:S.log,minStock:S.minStock,stocktakeStart:null,lists:S.lists,base:S.base,fp:S.fp,logV:2,setRev:(S.setRev||0)+1,setSent:S.setSent||0}; addLog("-","すべて削除",""); save(); clearTimeout(syTimer); renderAll(); $("result").innerHTML="";
       pushNow(true,true);
     }
     return;
@@ -1260,7 +1271,7 @@ function applyDiff(items,d){
 function cleanList(arr){ const seen=new Set(), out=[]; (Array.isArray(arr)?arr:[]).forEach(x=>{ const it=cleanItem(x); if(it&&!seen.has(it.tag)){ seen.add(it.tag); out.push(it); } }); return out; }
 function mergeLogs(a,b){
   const seen=new Set(), out=[];
-  a.concat(b).forEach(l=>{ if(!l||!l.t) return; const k=[l.t,l.tag,l.act,l.note].join("|"); if(seen.has(k)) return; seen.add(k); out.push({t:String(l.t),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")}); });
+  a.concat(b).forEach(l=>{ if(!l||!l.t) return; const k=[l.t,l.tag,l.act,l.note].join("|"); if(seen.has(k)) return; seen.add(k); out.push(Object.assign({t:String(l.t),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")},l.p?{p:1}:{})); });
   out.sort((x,y)=>x.t<y.t?1:(x.t>y.t?-1:0)); return out.slice(0,500);
 }
 function persistLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }   // 同期の結果の保存（送信の予約はしない）
@@ -1270,18 +1281,26 @@ async function syncV3(force){
     const local=new Set(S.items.map(i=>i.tag)); S.base=baseOf(cleanList(p.items).filter(i=>local.has(i.tag))); persistLocal();
   }
   const sent=JSON.parse(JSON.stringify(S.items)), d=diffItems(S.base,sent);
-  const mem=isMember(), data={patches:d.patches,deletes:mem?[]:d.deletes,force:!!force,log:S.log.slice(0,200)};
-  if(!mem) data.settings={minStock:S.minStock||{},lists:S.lists,stocktakeStart:S.stocktakeStart||""};   // 設定は、管理者だけが送る
+  const mem=isMember(), sendLogs=S.log.filter(l=>l.p).slice(0,200);   // 履歴は、まだ送っていない分だけ
+  const data={patches:d.patches,deletes:mem?[]:d.deletes,force:!!force,since:S.fp||"",log:sendLogs.map(l=>({t:l.t,tag:l.tag,act:l.act,note:l.note}))};
+  const setRev=S.setRev||0, sendSet=!mem && setRev!==(S.setSent||0);   // 設定は、管理者が変えたときだけ送る
+  if(sendSet) data.settings={minStock:S.minStock||{},lists:S.lists,stocktakeStart:S.stocktakeStart||""};
   const j=await api("sync",{data});
   if(!j.ok) return j;
   // 古いコードは、共有メンバーの新規登録を捨てる。受け取った台帳で置き換えると、この端末の登録まで消えるため、置き換えない
   if(mem && (j.ver||1)<5) return {ok:false,error:"need_v5"};
+  const lk=(l)=>[l.t,l.tag,l.act,l.note].join("|"), sentKeys=new Set(sendLogs.map(lk));
+  S.log.forEach(l=>{ if(l.p && sentKeys.has(lk(l))) delete l.p; });   // 送れた履歴の「未送信」の印を外す
+  if(sendSet) S.setSent=setRev;
+  if(j.unchanged){ persistLocal(); return Object.assign({},j,{changed:false}); }   // 版6：前回から何も変わっていない（台帳は送られてこない）
   const snap=()=>JSON.stringify([S.items,S.log,S.lists,S.minStock,S.stocktakeStart]);
   const before=snap();
   const server=cleanList(j.items), during=diffItems(baseOf(sent),S.items);
   S.base=baseOf(server); S.items=applyDiff(server,during);   // 基準は、重ねる前の、スプレッドシートの台帳
+  S.fp=j.fp||null;   // 次の確認で送る「指紋」（古いコードは返さない）
   if(Array.isArray(j.log)) S.log=mergeLogs(S.log,j.log);
-  if(mem) applySharedSettings(j);
+  // 共有メンバーは管理者の設定を使う。管理者も、この端末で設定を変えていなければ、スプレッドシートの設定に合わせる（別の端末で変えた分）
+  if(mem || (!sendSet && (S.setRev||0)===setRev)) applySharedSettings(j);
   persistLocal();
   if(during.patches.length||during.deletes.length) SY.dirty=true;   // 通信中に変えた分は、次の同期で送る
   return Object.assign({},j,{changed:before!==snap()});
@@ -1352,7 +1371,7 @@ async function restoreNow(joining){   // joining：共有リンクで参加す�
   const log=(Array.isArray(j.log)?j.log:[]).slice(0,200).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")}));
   let minStock={}; if(j.minStock&&typeof j.minStock==="object") Object.keys(j.minStock).forEach(k=>{ const n=parseInt(j.minStock[k],10); if(n>0) minStock[k]=n; });
   // 古いApps Scriptは lists を返さない → その場合はこの端末の項目を残す
-  S={items,log,minStock,base:baseOf(items),stocktakeStart:j.stocktakeStart||null,lastBackup:S.lastBackup,lists:(j.lists&&typeof j.lists==="object")?normLists(j.lists):S.lists};
+  S={items,log,minStock,base:baseOf(items),stocktakeStart:j.stocktakeStart||null,lastBackup:S.lastBackup,lists:(j.lists&&typeof j.lists==="object")?normLists(j.lists):S.lists,fp:j.fp||null,logV:2,setRev:0,setSent:0};
   save(); clearTimeout(syTimer);
   SY.dirty=false; SY.lastOk=nowIso(); SY.lastErr=""; sySave();
   renderAll(); $("result").innerHTML="";
@@ -1414,7 +1433,7 @@ $("tab-data").addEventListener("click",async e=>{
   if(id==="syOff" && isMember()){
     if(confirm("共有の台帳への参加をやめます。この端末に読み込んだ台帳は消えます（スプレッドシートのデータは消えません）。よろしいですか？")){
       SY={url:"",key:"",member:false,name:SY.name||"",dirty:false,lastOk:null,lastErr:""}; sySave(); clearTimeout(syTimer);
-      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists()}; persistLocal(); renderAll(); renderSync(); $("result").innerHTML="";
+      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2}; persistLocal(); renderAll(); renderSync(); $("result").innerHTML="";
     }
     return;
   }
@@ -1428,7 +1447,7 @@ $("tab-data").addEventListener("click",async e=>{
 $("tab-data").addEventListener("click",e=>{
   if(e.target.id!=="lsSave") return;
   const lines=(id)=>$(id).value.split(/\r?\n/);
-  S.lists=normLists({loc:lines("lsLoc"),shelf:lines("lsShelf"),memo:lines("lsMemo"),model:lines("lsModel")});
+  S.lists=normLists({loc:lines("lsLoc"),shelf:lines("lsShelf"),memo:lines("lsMemo"),model:lines("lsModel")}); markSettings();
   save(); remountBulkPicks();
   const L=S.lists;
   $("lsMsg").textContent=`保存しました（保管場所 ${L.loc.length}・棚番 ${L.shelf.length}・メモ ${L.memo.length}・機種 ${L.model.length} 項目）。`;
@@ -1658,7 +1677,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261024-144110";
+const BUILD="20261128-121658";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
