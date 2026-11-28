@@ -66,11 +66,15 @@ input[type=text],input[type=search],input[type=password],select{font:inherit;pad
 .mrow .name{font-weight:700}
 .mrow .n.zero{color:var(--sub);opacity:.5}
 /* 一覧：PCは表の形、スマホはカード */
-.filters{display:grid;grid-template-columns:2fr 1fr 1.4fr 1.2fr;gap:8px;margin-bottom:10px}
-.lhead,.lrow{display:grid;grid-template-columns:120px minmax(170px,1.5fr) 118px minmax(120px,1fr) 86px minmax(140px,1.2fr) 134px;gap:10px;align-items:center;padding:8px 10px}
+.filters{display:grid;grid-template-columns:2fr 1fr 1.4fr 1.2fr 1fr;gap:8px;margin-bottom:10px}
+.lhead,.lrow{display:grid;grid-template-columns:120px minmax(170px,1.5fr) 118px minmax(120px,1fr) 86px 104px minmax(140px,1.2fr) 134px;gap:10px;align-items:center;padding:8px 10px}
 .lhead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line)}
 .lrow{border-bottom:1px solid var(--line)}
 .lrow .c-memo,.lrow .c-loc,.lrow .c-shelf{word-break:break-all}
+.cl-yes{color:var(--ok);font-weight:600}.cl-no{color:var(--sub)}   /* 清掃の表示 */
+.lrow .c-clean{font-size:13px}
+.formgrid>label.chk{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text);cursor:pointer}
+.formgrid>label.chk input{width:18px;height:18px;margin:0}
 .lrow .c-upd{font-size:12px;color:var(--sub)}
 .more{text-align:center;padding:12px}
 /* ---------- スマホの候補シート（画面の下から出る大きな一覧） ---------- */
@@ -136,12 +140,13 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .mrow .n::before{content:attr(data-l)" ";font-size:12px;color:var(--sub);font-weight:400;opacity:1}
   .mrow .n{background:var(--gray-bg);border-radius:999px;padding:1px 10px;font-size:13px}
   .mrow .bar{flex:1 1 100%}
-  .lrow{grid-template-columns:1fr auto;grid-template-areas:"tag st" "model model" "loc loc" "shelf shelf" "memo memo" "upd upd";gap:2px 8px;padding:10px 4px}
+  .lrow{grid-template-columns:1fr auto;grid-template-areas:"tag st" "model model" "loc loc" "shelf shelf" "clean clean" "memo memo" "upd upd";gap:2px 8px;padding:10px 4px}
   .lrow .c-tag{grid-area:tag}.lrow .c-st{grid-area:st;text-align:right}.lrow .c-model{grid-area:model;font-weight:600}
-  .lrow .c-loc{grid-area:loc;font-size:13px}.lrow .c-shelf{grid-area:shelf;font-size:13px}.lrow .c-memo{grid-area:memo;font-size:13px;color:var(--sub)}.lrow .c-upd{grid-area:upd}
+  .lrow .c-loc{grid-area:loc;font-size:13px}.lrow .c-shelf{grid-area:shelf;font-size:13px}.lrow .c-clean{grid-area:clean}.lrow .c-memo{grid-area:memo;font-size:13px;color:var(--sub)}.lrow .c-upd{grid-area:upd}
   .lrow .c-loc:empty,.lrow .c-shelf:empty,.lrow .c-memo:empty{display:none}
   .lrow .c-loc::before{content:"場所／使用者：";color:var(--sub)}
   .lrow .c-shelf::before{content:"棚番：";color:var(--sub)}
+  .lrow .c-clean::before{content:"清掃：";color:var(--sub)}
   .lrow .c-memo::before{content:"メモ："}
   .tabs button{flex:1}
   .ghead{display:none}
@@ -185,7 +190,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
       <div id="tab-list" hidden>
         <div class="filters">
           <input type="search" id="fq" placeholder="サービスタグ・機種・場所・棚番・メモで検索">
-          <select id="fst"></select><select id="fmodel"></select><select id="floc"></select>
+          <select id="fst"></select><select id="fmodel"></select><select id="floc"></select><select id="fclean"><option value="">清掃：すべて</option><option value="済">清掃済み</option><option value="未">未清掃</option></select>
         </div>
         <div id="selbar" class="selbar" hidden></div>
         <div class="muted" id="fcount" style="margin-bottom:4px"></div>
@@ -221,6 +226,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <label>保管場所／使用者<input type="text" id="eLoc" list="dlLoc" autocomplete="off"></label>
     <label>棚番<input type="text" id="eShelf" list="dlShelf" autocomplete="off"></label>
     <label>メモ<input type="text" id="eMemo" list="dlMemo" autocomplete="off"></label>
+    <label class="full chk"><input type="checkbox" id="eClean">清掃済み<span class="muted" id="eCleanAt"></span></label>
     <label class="full">あなたの名前（履歴に残ります・任意）<input type="text" id="eWho" autocomplete="off" placeholder="例：8F 田中"></label>
   </div>
   <div class="muted" id="eMsg" style="margin-top:6px"></div>
@@ -237,17 +243,28 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <label>状態<select id="mStatus"></select></label>
     <label>あなたの名前（履歴に残ります・任意）<input type="text" id="mWho" autocomplete="off" placeholder="例：8F 田中"></label>
   </div>
+  <div class="muted" style="margin-top:6px">入庫すると、清掃済みの機器は「未清掃」に戻ります。</div>
   <div class="muted" id="mMsg" style="margin-top:6px"></div>
   <div class="dlgbtns"><button id="mCancel">キャンセル</button><button class="primary" id="mSave">移動する</button></div>
+</dialog>
+<dialog id="cleanDlg">
+  <h3 style="margin:0 0 6px;font-size:16px" tabindex="-1" autofocus>🧹 清掃の記録：<span id="cCount"></span> 台</h3>
+  <div class="muted" id="cList" style="word-break:break-all"></div>
+  <div class="formgrid">
+    <label class="full">する操作<span class="seg"><label><input type="radio" name="cKind" value="1" checked>清掃済みにする</label><label><input type="radio" name="cKind" value="0">未清掃に戻す</label></span></label>
+    <label class="full">あなたの名前（履歴に残ります・任意）<input type="text" id="cWho" autocomplete="off" placeholder="例：8F 田中"></label>
+  </div>
+  <div class="muted" id="cMsg" style="margin-top:6px"></div>
+  <div class="dlgbtns"><button id="cCancel">キャンセル</button><button class="primary" id="cSave">記録する</button></div>
 </dialog>
 <datalist id="dlModel"></datalist><datalist id="dlLoc"></datalist><datalist id="dlShelf"></datalist><datalist id="dlMemo"></datalist>
 
 <script>
 "use strict";
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
-   合言葉は使わない。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。スプレッドシート側のコードは版6が前提 */
-const MIN_VER=6;
-const BUILD="20261128-124157";
+   合言葉は使わない。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。スプレッドシート側のコードは版7が前提 */
+const MIN_VER=7;
+const BUILD="20261128-131924";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -336,8 +353,9 @@ if(TOUCH){
 }
 
 let CFG=Object.assign({url:""},lsGet(CFG_KEY)||{}); delete CFG.key;   // 以前の版の設定に残った合言葉は使わない
-let DATA=lsGet(CACHE_KEY);                    // {items,minStock,savedAt,fetchedAt}
-const view={tab:"models",q:"",st:"",model:"",loc:"",limit:200,lq:"",llimit:200,err:"",loading:false};
+let DATA=lsGet(CACHE_KEY);
+if(DATA&&DATA.clv!==1) DATA.fp="";   // 前の版で保存した台帳（清掃の記録なし）：次は丸ごと受け取り直す                    // {items,minStock,savedAt,fetchedAt}
+const view={tab:"models",q:"",st:"",model:"",loc:"",cl:"",limit:200,lq:"",llimit:200,err:"",loading:false};
 
 /* ---------- 通信 ---------- */
 async function post(url,action,extra){
@@ -350,7 +368,7 @@ async function post(url,action,extra){
   }finally{ clearTimeout(to); }
 }
 async function api(action,creds,extra){ return post((creds||CFG).url,action,extra); }
-const ERR={bad_key:"スプレッドシート側のコードが古いため、読み込めません。Apps Script を最新のコード（版6）に更新してください（共有リンクをもらった人は、共有した人に伝えてください）。",key_not_set:"スプレッドシート側の KEY が初期値のままです。",bad_request:"読み込みの要求が正しくありません。",server_error:"スプレッドシート側でエラーが起きました。"};
+const ERR={bad_key:"スプレッドシート側のコードが古いため、読み込めません。Apps Script を最新のコード（版7）に更新してください（共有リンクをもらった人は、共有した人に伝えてください）。",key_not_set:"スプレッドシート側の KEY が初期値のままです。",bad_request:"読み込みの要求が正しくありません。",server_error:"スプレッドシート側でエラーが起きました。"};
 const errText=(j)=>ERR[j.error]||("読み込めませんでした："+(j.message||j.error));
 function netErr(e){
   if(e&&e.code==="not_json") return "応答を読めませんでした。URLの間違い、または Apps Script の公開範囲（アクセスできるユーザー＝全員）を確認してください。";
@@ -362,12 +380,12 @@ function cleanItems(arr){
   (Array.isArray(arr)?arr:[]).forEach(x=>{
     const tag=String(x&&x.tag||"").trim().toUpperCase(); if(!tag||seen.has(tag)) return; seen.add(tag);
     const st=STATUS.includes(String(x.status).trim())?String(x.status).trim():"在庫";
-    out.push({tag,model:String(x.model||"").trim(),status:st,loc:String(x.loc||"").trim(),shelf:String(x.shelf||"").trim(),memo:String(x.memo||"").trim(),updated:String(x.updated||"")});
+    out.push({tag,model:String(x.model||"").trim(),status:st,loc:String(x.loc||"").trim(),shelf:String(x.shelf||"").trim(),memo:String(x.memo||"").trim(),updated:String(x.updated||""),cleaned:String(x.cleaned||"").trim()});
   });
   return out;
 }
 function buildData(j){
-  return {items:cleanItems(j.items),minStock:(j.minStock&&typeof j.minStock==="object")?j.minStock:{},savedAt:String(j.savedAt||""),fetchedAt:new Date().toISOString(),
+  return {clv:1,items:cleanItems(j.items),minStock:(j.minStock&&typeof j.minStock==="object")?j.minStock:{},savedAt:String(j.savedAt||""),fetchedAt:new Date().toISOString(),
     role:String(j.role||""),ver:Number(j.ver)||1,lists:(j.lists&&typeof j.lists==="object")?j.lists:null,fp:String(j.fp||""),
     log:Array.isArray(j.log)?j.log.slice(0,500).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")})):null};
 }
@@ -392,7 +410,7 @@ function renderBanner(){
   if(view.loading) b.innerHTML=`<div class="banner" style="background:var(--accent-bg);color:var(--accent)">最新のデータを読み込んでいます…</div>`;
   else if(view.ok) b.innerHTML=`<div class="banner ok">${esc(view.ok)}</div>`;
   else if(view.err) b.innerHTML=`<div class="banner err">最新を取得できませんでした：${esc(view.err)}${DATA?`<br>保存してある ${esc(fmt(DATA.fetchedAt))} 時点のデータを表示しています。`:""}</div>`;
-  else if(DATA&&(DATA.ver||1)<MIN_VER) b.innerHTML=`<div class="banner">スプレッドシート側のコードが古いため（版${DATA.ver||1}）、今は読み取りだけです。管理者が Apps Script を最新のコード（版6）に更新すると、編集できるようになります。</div>`;
+  else if(DATA&&(DATA.ver||1)<MIN_VER) b.innerHTML=`<div class="banner">スプレッドシート側のコードが古いため（版${DATA.ver||1}）、今は読み取りだけです。管理者が Apps Script を最新のコード（版7）に更新すると、編集できるようになります。</div>`;
   else b.innerHTML="";
 }
 function renderRole(){
@@ -436,11 +454,11 @@ function renderFilters(){
     $("fst").innerHTML=opt("全状態",STATUS,view.st); $("fmodel").innerHTML=opt("全機種",distinct(i=>i.model),view.model); $("floc").innerHTML=opt("全場所／使用者",distinct(i=>i.loc),view.loc);
     $("fst").dataset.built=String(DATA.fetchedAt);
   }
-  $("fq").value=view.q; $("fst").value=view.st; $("fmodel").value=view.model; $("floc").value=view.loc;
+  $("fq").value=view.q; $("fst").value=view.st; $("fmodel").value=view.model; $("floc").value=view.loc; $("fclean").value=view.cl||"";
 }
 function filtered(){
   const q=norm(view.q.trim());
-  return DATA.items.filter(i=>(!view.st||i.status===view.st)&&(!view.model||i.model===view.model)&&(!view.loc||i.loc===view.loc)&&(!q||norm(i.tag+" "+i.model+" "+i.loc+" "+i.shelf+" "+i.memo).includes(q)))
+  return DATA.items.filter(i=>(!view.st||i.status===view.st)&&(!view.model||i.model===view.model)&&(!view.loc||i.loc===view.loc)&&(!view.cl||(view.cl==="済")===!!i.cleaned)&&(!q||norm(i.tag+" "+i.model+" "+i.loc+" "+i.shelf+" "+i.memo).includes(q)))
     .sort((a,b)=>a.model.localeCompare(b.model)||a.tag.localeCompare(b.tag));
 }
 function renderList(){
@@ -448,7 +466,7 @@ function renderList(){
   $("fcount").textContent=`${all.length} 件${all.length>shown.length?`（先頭 ${shown.length} 件を表示）`:""}`;
   renderSelbar();
   if(!all.length){ $("listbox").innerHTML=`<div class="empty">該当する機器はありません。</div>`; return; }
-  $("listbox").innerHTML=`<div class="lhead"><span>サービスタグ</span><span>機種</span><span>状態</span><span>場所／使用者</span><span>棚番</span><span>メモ</span><span>更新</span></div>`
+  $("listbox").innerHTML=`<div class="lhead"><span>サービスタグ</span><span>機種</span><span>状態</span><span>場所／使用者</span><span>棚番</span><span>清掃</span><span>メモ</span><span>更新</span></div>`
     +shown.map(rowHtml).join("")
     +(all.length>shown.length?`<div class="more"><button id="bMore">さらに ${Math.min(200,all.length-shown.length)} 件を表示</button></div>`:"");
 }
@@ -466,10 +484,13 @@ function renderLog(){
     +(all.length>shown.length?`<div class="more"><button id="bLogMore">さらに ${Math.min(200,all.length-shown.length)} 件を表示</button></div>`:"");
 }
 
+/* 清掃：清掃した日時（空＝未清掃）。スプレッドシートを手で直した「済」などの文字も、清掃済みとして扱う */
+function cleanWhen(i){ const x=String(i.cleaned||""); return /^\d{4}-\d{2}-\d{2}T/.test(x)&&!isNaN(new Date(x))?fmt(x):""; }
+function cleanCell(i){ const w=cleanWhen(i); return i.cleaned?`<span class="cl-yes">済${w?" "+esc(w):""}</span>`:`<span class="cl-no">未</span>`; }
 function rowHtml(i){
   const ed=canEdit(), on=sel.has(i.tag);
   const tag=ed?`<label class="selbox"><input type="checkbox" data-sel="${esc(i.tag)}"${on?" checked":""}><span class="tag">${esc(i.tag)}</span></label>`:esc(i.tag);
-  return `<div class="lrow${on?" sel":""}"><span class="c-tag tag">${tag}</span><span class="c-model">${esc(i.model)}</span><span class="c-st">${badge(i.status)}</span><span class="c-loc">${esc(i.loc)}</span><span class="c-shelf">${esc(i.shelf)}</span><span class="c-memo">${esc(i.memo)}</span><span class="c-upd">${esc(fmt(i.updated))}${ed?`<button class="sm" data-edit="${esc(i.tag)}">✏ 編集</button>`:""}</span></div>`;
+  return `<div class="lrow${on?" sel":""}"><span class="c-tag tag">${tag}</span><span class="c-model">${esc(i.model)}</span><span class="c-st">${badge(i.status)}</span><span class="c-loc">${esc(i.loc)}</span><span class="c-shelf">${esc(i.shelf)}</span><span class="c-clean">${cleanCell(i)}</span><span class="c-memo">${esc(i.memo)}</span><span class="c-upd">${esc(fmt(i.updated))}${ed?`<button class="sm" data-edit="${esc(i.tag)}">✏ 編集</button>`:""}</span></div>`;
 }
 
 /* ---------- 編集・出庫・入庫 ---------- */
@@ -478,7 +499,7 @@ function renderSelbar(){
   const b=$("selbar"); if(!canEdit()){ b.hidden=true; sel.clear(); return; }
   [...sel].forEach(t=>{ if(!DATA.items.some(i=>i.tag===t)) sel.delete(t); });
   b.hidden=false;
-  b.innerHTML=`<b>選択中：${sel.size} 台</b><button class="primary" id="bMove"${sel.size?"":" disabled"}>🚚 出庫・入庫（移動）</button><button id="bSelAll">表示中を全部選ぶ</button><button id="bSelClear"${sel.size?"":" disabled"}>選択を解除</button><span class="muted">チェックを入れた機器を、まとめて移動できます。1台だけ直すときは「✏ 編集」。</span>`;
+  b.innerHTML=`<b>選択中：${sel.size} 台</b><button class="primary" id="bMove"${sel.size?"":" disabled"}>🚚 出庫・入庫（移動）</button><button id="bClean"${sel.size?"":" disabled"}>🧹 清掃</button><button id="bSelAll">表示中を全部選ぶ</button><button id="bSelClear"${sel.size?"":" disabled"}>選択を解除</button><span class="muted">チェックを入れた機器を、まとめて移動・清掃の記録ができます。1台だけ直すときは「✏ 編集」。</span>`;
 }
 function fillLists(){
   const L=DATA.lists||{}, uni=(a,b)=>[...new Set([...(a||[]),...b].filter(Boolean))].sort((x,y)=>x.localeCompare(y));
@@ -500,6 +521,7 @@ function openEdit(tag){
   editingTag=tag; $("eTag").textContent=tag;
   $("eModel").value=it.model; $("eStatus").innerHTML=STATUS.map(s=>`<option${s===it.status?" selected":""}>${s}</option>`).join("");
   $("eLoc").value=it.loc; $("eShelf").value=it.shelf; $("eMemo").value=it.memo; $("eWho").value=CFG.name||""; $("eMsg").textContent="";
+  $("eClean").checked=!!it.cleaned; $("eCleanAt").textContent=it.cleaned?`（${cleanWhen(it)||"日時不明"}）`:"";
   openDlg($("editDlg"));
 }
 $("eCancel").addEventListener("click",()=>$("editDlg").close());
@@ -510,6 +532,7 @@ $("eSave").addEventListener("click",async()=>{
   const fields={}, notes=[], name=saveName($("eWho").value);
   const label={model:"機種",status:"状態",loc:"場所",shelf:"棚番",memo:"メモ"};
   Object.keys(v).forEach(k=>{ if(v[k]!==(it[k]||"")){ fields[k]=v[k]; notes.push(k==="memo"?"メモ変更":`${label[k]} ${it[k]||"なし"} → ${v[k]||"なし"}`); } });
+  const cl=$("eClean").checked; if(cl!==!!it.cleaned){ fields.cleaned=cl?new Date().toISOString():""; notes.push(cl?"清掃 未→済":"清掃 済→未"); }
   if(!notes.length){ $("editDlg").close(); return; }
   const now=new Date().toISOString();
   $("eSave").disabled=true; $("eMsg").textContent="保存しています…";
@@ -539,6 +562,7 @@ $("mSave").addEventListener("click",async()=>{
     if(i.loc!==toLoc){ f.loc=toLoc; n.push(`${i.loc||"（場所なし）"} → ${toLoc}`); }
     if(toShelf&&i.shelf!==toShelf){ f.shelf=toShelf; n.push(`棚番 ${i.shelf||"なし"} → ${toShelf}`); }
     if(toSt&&i.status!==toSt){ f.status=toSt; n.push(`状態 ${i.status} → ${toSt}`); }
+    if(kind==="入庫"&&n.length&&i.cleaned){ f.cleaned=""; n.push("清掃 済→未"); }   // 入庫したら「未清掃」に戻す（使われて戻ってきた機器）
     if(n.length){ patches.push({tag:i.tag,fields:f,at:now}); logs.push({t:now,tag:i.tag,act:kind,note:n.join(" / ")+whoNote(name)}); }
   });
   if(!patches.length){ $("mMsg").textContent="選んだ機器は、すべて移動先と同じでした（変更はありません）。"; return; }
@@ -551,8 +575,36 @@ $("mSave").addEventListener("click",async()=>{
   }catch(e){ $("mMsg").textContent=netErr(e); }
   finally{ $("mSave").disabled=false; }
 });
+/* 清掃：選んだ機器を、まとめて「清掃済み」（または「未清掃」）にする */
+function openClean(){
+  const items=DATA.items.filter(i=>sel.has(i.tag)); if(!items.length) return;
+  $("cCount").textContent=items.length;
+  $("cList").textContent=items.slice(0,30).map(i=>`${i.tag}（${i.cleaned?"清掃済み":"未清掃"}）`).join("、")+(items.length>30?` ほか${items.length-30}台`:"");
+  document.querySelector('input[name=cKind][value="1"]').checked=true;
+  $("cWho").value=CFG.name||""; $("cMsg").textContent="";
+  openDlg($("cleanDlg"));
+}
+$("cCancel").addEventListener("click",()=>$("cleanDlg").close());
+$("cSave").addEventListener("click",async()=>{
+  const on=document.querySelector('input[name=cKind]:checked').value==="1";
+  const name=saveName($("cWho").value), now=new Date().toISOString(), patches=[], logs=[];
+  DATA.items.filter(i=>sel.has(i.tag)).forEach(i=>{
+    if(!on&&!i.cleaned) return;   // 未清掃に戻す：もともと未清掃の機器は、変えない
+    patches.push({tag:i.tag,fields:{cleaned:on?now:""},at:now}); logs.push({t:now,tag:i.tag,act:"清掃",note:(on?"清掃済みにした":"未清掃に戻した")+whoNote(name)});
+  });
+  if(!patches.length){ $("cMsg").textContent="選んだ機器は、すべて未清掃でした（変更はありません）。"; return; }
+  $("cSave").disabled=true; $("cMsg").textContent="保存しています…";
+  try{
+    const r=await sendSync(patches,logs);
+    if(r.err){ $("cMsg").textContent=r.err; return; }
+    view.ok=`${patches.length} 台を${on?"清掃済み":"未清掃"}にしました。`+(r.j.ignored?`　${r.j.ignored} 台は台帳から削除済みのため、反映できませんでした。`:"");
+    sel.clear(); $("cleanDlg").close(); renderAll();
+  }catch(e){ $("cMsg").textContent=netErr(e); }
+  finally{ $("cSave").disabled=false; }
+});
 $("selbar").addEventListener("click",e=>{
   if(e.target.id==="bMove") openMove();
+  if(e.target.id==="bClean") openClean();
   if(e.target.id==="bSelAll"){ filtered().forEach(i=>sel.add(i.tag)); renderList(); }
   if(e.target.id==="bSelClear"){ sel.clear(); renderList(); }
 });
@@ -566,22 +618,22 @@ $("listbox").addEventListener("click",e=>{ const b=e.target.closest("[data-edit]
 /* ---------- 操作 ---------- */
 function showTab(t){ view.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("tab-models").hidden=t!=="models"; $("tab-list").hidden=t!=="list"; $("tab-log").hidden=t!=="log"; }
 document.querySelector(".tabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab); });
-$("tab-models").addEventListener("click",e=>{ const r=e.target.closest(".mrow"); if(!r) return; view.model=r.dataset.model==="（機種未設定）"?"":r.dataset.model; view.st=""; view.q=""; view.loc=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0,behavior:"smooth"}); });
+$("tab-models").addEventListener("click",e=>{ const r=e.target.closest(".mrow"); if(!r) return; view.model=r.dataset.model==="（機種未設定）"?"":r.dataset.model; view.st=""; view.q=""; view.loc=""; view.cl=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0,behavior:"smooth"}); });
 $("fq").addEventListener("input",e=>{ view.q=e.target.value; view.limit=200; renderList(); });
-["fst","fmodel","floc"].forEach(id=>$(id).addEventListener("change",e=>{ view[{fst:"st",fmodel:"model",floc:"loc"}[id]]=e.target.value; view.limit=200; renderList(); }));
+["fst","fmodel","floc","fclean"].forEach(id=>$(id).addEventListener("change",e=>{ view[{fst:"st",fmodel:"model",floc:"loc",fclean:"cl"}[id]]=e.target.value; view.limit=200; renderList(); }));
 $("listbox").addEventListener("click",e=>{ if(e.target.id==="bMore"){ view.limit+=200; renderList(); } });
 $("bRefresh").addEventListener("click",()=>{ view.ok=""; refresh(); });
 $("lq").addEventListener("input",e=>{ view.lq=e.target.value; view.llimit=200; renderLog(); });
 $("logbox").addEventListener("click",e=>{
   const a=e.target.closest("[data-logtag]");
-  if(a){ e.preventDefault(); view.q=a.dataset.logtag; view.st=""; view.model=""; view.loc=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0}); return; }   // その機器を一覧で表示
+  if(a){ e.preventDefault(); view.q=a.dataset.logtag; view.st=""; view.model=""; view.loc=""; view.cl=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0}); return; }   // その機器を一覧で表示
   if(e.target.id==="bLogMore"){ view.llimit+=200; renderLog(); }
 });
 
 $("bCsv").addEventListener("click",()=>{
   if(!DATA) return;
   const cell=(v)=>{ v=String(v??""); return /[",\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v; };
-  const lines=[["サービスタグ","機種","状態","場所","棚番","メモ","更新日時"]].concat(filtered().map(i=>[i.tag,i.model,i.status,i.loc,i.shelf,i.memo,i.updated]));
+  const lines=[["サービスタグ","機種","状態","場所","棚番","メモ","更新日時","清掃"]].concat(filtered().map(i=>[i.tag,i.model,i.status,i.loc,i.shelf,i.memo,i.updated,i.cleaned||""]));
   const blob=new Blob(["﻿"+lines.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`pc_inventory_view_${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 });
@@ -622,7 +674,7 @@ $("bShare").addEventListener("click",async()=>{
   openDlg($("shareDlg"));
   try{
     const p=await post(CFG.url,"ping");   // リンクを開いた人と同じ条件（合言葉なし）で開けるかを確かめる
-    if(p&&!(p.ok&&(p.ver||1)>=MIN_VER)){ w.hidden=false; w.className="banner err"; w.textContent="スプレッドシート側のコードが古いため、リンクを開いた人は、まだ使えません。先に Apps Script を最新のコード（版6）に更新してください。"; }
+    if(p&&!(p.ok&&(p.ver||1)>=MIN_VER)){ w.hidden=false; w.className="banner err"; w.textContent="スプレッドシート側のコードが古いため、リンクを開いた人は、まだ使えません。先に Apps Script を最新のコード（版7）に更新してください。"; }
   }catch(e){}
 });
 async function copyField(id,label){

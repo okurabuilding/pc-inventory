@@ -82,6 +82,16 @@ html.touchui .pk-arrow{min-width:46px;min-height:44px;font-size:18px}   /* ス�
 html.touchui .pk-in{min-height:44px;cursor:pointer}
 .keepbox{display:flex;align-items:flex-start;gap:8px;font-size:13px;margin:10px 0 2px;cursor:pointer}   /* 登録フォームの「入力した内容を保持する」 */
 .keepbox input{width:20px;height:20px;margin:0;flex:none}
+.formgrid label.keepbox,.opts label.keepbox{flex-direction:row;align-items:center;color:var(--text);font-size:14px;margin:4px 0 0}   /* 登録・入荷・編集の「清掃済み」 */
+.opts label.keepbox{flex:1 1 100%}
+.cl-yes{color:var(--ok);font-weight:600}.cl-no{color:var(--sub)}   /* 清掃の表示 */
+.cleanpanel{margin-top:12px;border-top:1px solid var(--line);padding-top:10px}
+.cleanpanel h3{margin:0 0 6px;font-size:15px}
+.cleanlist{list-style:none;margin:8px 0 0;padding:0;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cleanlist li{display:flex;align-items:center;gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);font-size:14px}
+.cleanlist li:last-child{border-bottom:none}
+.cleanlist .ctag{font-family:Consolas,monospace;font-weight:700}
+.cleanlist .csub{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--sub);font-size:13px}
 input[type=text].tagedit{font-family:Consolas,monospace;font-size:20px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;max-width:15em}   /* 直せるサービスタグの欄 */
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .formgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
@@ -178,6 +188,7 @@ textarea.lsarea{min-height:96px;resize:vertical;font-size:15px}
       <label><input type="radio" name="mode" value="bulk">まとめて入荷</label>
       <label><input type="radio" name="mode" value="move">出庫・入庫</label>
       <label><input type="radio" name="mode" value="stocktake">棚卸</label>
+      <label><input type="radio" name="mode" value="clean">清掃</label>
     </div>
     <div class="opts" id="bulkOpts" hidden>
       <label>入荷する機種（この機種で次々に登録）<span class="pickbox" id="bulkModelBox" data-list="model" data-ph="例：Dell Latitude 5440"></span></label>
@@ -185,6 +196,7 @@ textarea.lsarea{min-height:96px;resize:vertical;font-size:15px}
       <label>保管場所<span class="pickbox" id="bulkLocBox" data-list="loc" data-ph="例：倉庫A"></span></label>
       <label>棚番<span class="pickbox" id="bulkShelfBox" data-list="shelf" data-ph="例：A-3"></span></label>
       <label>メモ（全台に付けます）<span class="pickbox" id="bulkMemoBox" data-list="memo" data-ph="例：新品"></span></label>
+      <label class="keepbox"><input type="checkbox" id="bulkClean"><span>清掃済みとして登録する（全台に付けます）</span></label>
     </div>
     <div class="opts" id="moveOpts" hidden>
       <label>種類<span class="seg"><label><input type="radio" name="mvk" value="出庫" checked>出庫（引き渡す）</label><label><input type="radio" name="mvk" value="入庫">入庫（受け取る）</label></span></label>
@@ -205,6 +217,7 @@ textarea.lsarea{min-height:96px;resize:vertical;font-size:15px}
     <div class="hint">📝 バーコードが読めないとき：「🔤 文字で読み取る」でラベルを撮影すると、印字された文字からサービスタグの候補を探します（初回だけ、読み取り用データ約7MBを読み込みます）。読み間違い（0とO、1とIなど）があるので、登録前に実物と見比べてください。</div>
     <div class="hint" id="modeHint"></div>
     <div id="result"></div>
+    <div class="cleanpanel" id="cleanPanel" hidden></div>
   </div>
 
   <!-- タブ -->
@@ -235,6 +248,7 @@ textarea.lsarea{min-height:96px;resize:vertical;font-size:15px}
       <label>保管場所／使用者<span class="pickbox" id="editLocBox" data-list="loc" data-ph="場所・使用者を入力"></span></label>
       <label>棚番<span class="pickbox" id="editShelfBox" data-list="shelf" data-ph="棚番を入力"></span></label>
       <label class="full">メモ<span class="pickbox" id="editMemoBox" data-list="memo" data-ph="メモを入力"></span></label>
+      <label class="full keepbox"><input type="checkbox" id="editClean"><span>清掃済み <span class="muted" id="editCleanAt"></span></span></label>
     </div>
     <div class="row" style="justify-content:flex-end">
       <button type="button" id="editCancel">キャンセル</button>
@@ -264,7 +278,7 @@ function sampleLeft(){
 let S;
 try{ S = JSON.parse(localStorage.getItem(KEY)); }catch(e){ S = null; }
 const freshS = !S || !Array.isArray(S.items);   // この端末で初めて開いた
-if(freshS) S = {items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2};   // 架空のサンプル機器は出さず、空から始める
+if(freshS) S = {items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2,clv:1};   // 架空のサンプル機器は出さず、空から始める
 S.minStock = S.minStock || {};
 /* プルダウンの項目（機種・保管場所／使用者・メモ）。未設定のときだけ例を入れる。「データ」タブで編集できる */
 function defaultLists(){
@@ -290,6 +304,9 @@ if(S.logV!==2){
   if(SY.key) S.setRev=(S.setRev||0)+1;
   S.logV=2; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){}
 }
+/* 清掃の項目を加えた版への切り替え（1回だけ）：前の版のアプリが受け取った台帳には、清掃の記録が入っていない。
+   次の同期で台帳を丸ごと受け取り直す（スプレッドシートに変化がないと「変化なし」の返事になり、古い内容のまま残るため） */
+if(S.clv!==1){ S.fp=null; S.clv=1; try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 function sySave(){ try{ localStorage.setItem(SYNC_KEY, JSON.stringify(SY)); }catch(e){} }
 
 /* ---------- 共通 ---------- */
@@ -310,6 +327,11 @@ function addLog(tag,act,note=""){
   S.log.unshift({t:nowIso(),tag,act,note,p:1}); if(S.log.length>500) S.log.length=500;   // p：まだスプレッドシートに送っていない
 }
 function badge(st){ return `<span class="badge b-${st}">${st}</span>`; }
+/* 清掃：清掃した日時（空＝未清掃）。スプレッドシートを手で直した「済」などの文字も、清掃済みとして扱う */
+function cleanWhen(it){ const v=String(it.cleaned||""); return /^\d{4}-\d{2}-\d{2}T/.test(v)&&!isNaN(new Date(v))?fmt(v):""; }
+function cleanText(it){ const w=cleanWhen(it); return it.cleaned?`<span class="cl-yes">清掃済み${w?`（${esc(w)}）`:""}</span>`:`<span class="cl-no">未清掃</span>`; }
+function cleanCell(it){ const w=cleanWhen(it); return it.cleaned?`<span class="cl-yes">済${w?" "+esc(w):""}</span>`:`<span class="cl-no">未</span>`; }
+function setCleaned(it,on){ it.cleaned=on?nowIso():""; it.updated=nowIso(); addLog(it.tag,"清掃",on?"清掃済みにした":"未清掃に戻した"); }
 let audioCtx=null;
 function beep(ok){
   try{
@@ -601,19 +623,63 @@ function readyNext(){
   });
 }
 
+/* ---------- 清掃：読み取った機器を一覧にため、最後にまとめて「清掃済み」にする ----------
+   一覧はこの端末に保存する（途中で画面を閉じても消えない）。「まとめて清掃済みにする」を押すまで、台帳は変わらない */
+const CLEAN_KEY="pc_inventory_clean_v1";
+var cleanQ=[], cleanUndoRec=null;   // cleanQ：一覧（読み取った順のタグ）　cleanUndoRec：直前の「まとめて清掃済み」（取り消し用）
+try{ const x=JSON.parse(localStorage.getItem(CLEAN_KEY)); if(Array.isArray(x)) cleanQ=[...new Set(x.map(normTag).filter(Boolean))]; }catch(e){}
+function saveCleanQ(){ try{ localStorage.setItem(CLEAN_KEY,JSON.stringify(cleanQ)); }catch(e){} }
+function renderCleanPanel(){
+  const p=$("cleanPanel"); if(!p||p.hidden||!Array.isArray(cleanQ)) return;
+  if(!cleanQ.length){ p.innerHTML=`<h3>🧹 清掃の一覧</h3><div class="muted">まだありません。清掃が終わった機器のタグを読み取ると、ここにたまります。</div>`; return; }
+  const rows=cleanQ.slice().reverse().map(t=>{ const it=find(t); return `<li><span class="ctag">${esc(t)}</span><span class="csub">${it?`${esc(it.model)} ／ ${it.cleaned?`前回の清掃 ${esc(cleanWhen(it)||"済")}`:"未清掃"}`:"台帳から削除済み"}</span><button type="button" class="sm" data-cl="del" data-tag="${esc(t)}">外す</button></li>`; }).join("");
+  p.innerHTML=`<h3>🧹 清掃の一覧：${cleanQ.length} 台（まだ記録していません）</h3>
+    <div class="row"><button type="button" class="primary" data-cl="go">🧹 ${cleanQ.length}台をまとめて清掃済みにする</button><button type="button" data-cl="clear">一覧を空にする</button></div>
+    <ul class="cleanlist">${rows}</ul>`;
+}
+$("cleanPanel").addEventListener("click",e=>{
+  const b=e.target.closest("button[data-cl]"); if(!b) return;
+  const a=b.dataset.cl;
+  if(a==="del"){ cleanQ=cleanQ.filter(t=>t!==b.dataset.tag); saveCleanQ(); renderCleanPanel(); }
+  if(a==="clear"){ if(cleanQ.length&&!confirm(`清掃の一覧（${cleanQ.length}台）を空にします。台帳は変わりません。よろしいですか？`)) return; cleanQ=[]; saveCleanQ(); renderCleanPanel(); readyNext(); }
+  if(a==="go") applyClean();
+});
+function applyClean(){
+  const now=nowIso(), done=[], skip=[];
+  cleanQ.forEach(t=>{ const it=find(t); if(!it){ skip.push(t); return; } done.push({tag:t,prev:it.cleaned||""}); it.cleaned=now; it.updated=now; addLog(t,"清掃","清掃済みにした（まとめて）"); });
+  cleanQ=[]; saveCleanQ();
+  if(!done.length){ renderCleanPanel(); showResult("warn","<h3>清掃済みにできる機器がありません</h3><div>一覧の機器は、台帳から削除されていました。</div>"); return; }
+  cleanUndoRec={at:now,list:done};
+  save(); renderAll(); beep(true);
+  showResult("ok",`<h3>${done.length}台を清掃済みにしました</h3><div class="muted" style="word-break:break-all">${done.map(d=>esc(d.tag)).join("、")}</div>${skip.length?`<div class="muted">台帳から削除済みのため、${skip.length}台は記録しませんでした。</div>`:""}<div class="row"><button data-act="cleanUndo">取り消す（一覧に戻す）</button></div>`);
+  readyNext();
+}
+function undoClean(){
+  const r=cleanUndoRec;
+  if(!r){ showResult("warn","<h3>取り消せません</h3><div>取り消せるのは、直前の「まとめて清掃済みにする」だけです。1台ずつ直すときは、台帳の「編集」から直してください。</div>"); return; }
+  const back=[];
+  r.list.forEach(d=>{ const it=find(d.tag); if(it&&it.cleaned===r.at){ it.cleaned=d.prev; it.updated=nowIso(); addLog(d.tag,"取り消し","清掃済みを取り消し"); back.push(d.tag); } });
+  cleanUndoRec=null;
+  back.forEach(t=>{ if(!cleanQ.includes(t)) cleanQ.push(t); });
+  saveCleanQ(); save(); renderAll();
+  showResult("warn",`<h3>取り消しました</h3><div>${back.length}台を元の清掃の状態に戻し、清掃の一覧に戻しました。</div>`);
+}
+
 /* ---------- モード ---------- */
 let mode="lookup";
 const HINTS = {
   lookup:"登録済みのタグなら情報と状態変更ボタンを表示、未登録なら登録フォームを表示します。",
   bulk:"同じ機種が複数届いたとき用。機種を入れておけば、読み取るだけで次々に「在庫」として登録します。",
-  move:"読み取った機器の保管場所（棚番・状態も選べます）を、まとめて変えます。8Fなどへ引き渡すときは「出庫」、受け取るときは「入庫」。台帳にない機器は変えません。間違えたら、結果の「取り消す」で戻せます。",
-  stocktake:"棚卸中は読み取ったタグを「確認済み」にします。台帳にないタグは警告します。「棚卸」タブで未確認の一覧が見られます。"
+  move:"読み取った機器の保管場所（棚番・状態も選べます）を、まとめて変えます。8Fなどへ引き渡すときは「出庫」、受け取るときは「入庫」。台帳にない機器は変えません。間違えたら、結果の「取り消す」で戻せます。入庫すると、清掃済みの機器は「未清掃」に戻ります。",
+  stocktake:"棚卸中は読み取ったタグを「確認済み」にします。台帳にないタグは警告します。「棚卸」タブで未確認の一覧が見られます。",
+  clean:"清掃が終わった機器のタグを次々に読み取ると、下の「清掃の一覧」にたまります。全部読み取ったら「🧹 まとめて清掃済みにする」を押して記録します（押すまで台帳は変わりません）。台帳にない機器・廃棄の機器は入りません。"
 };
 function setMode(m){
   flushBulkMemo();
   mode=m;
   $("bulkOpts").hidden = m!=="bulk";
   $("moveOpts").hidden = m!=="move"; moveDone=new Set(); lastMove=null;
+  $("cleanPanel").hidden = m!=="clean"; renderCleanPanel();
   $("modeHint").textContent = HINTS[m];
   $("result").innerHTML="";
   if(m==="stocktake" && !S.stocktakeStart){
@@ -683,7 +749,7 @@ function tagFixInput(tag){ return `<input type="text" id="fixTag" class="tagedit
 /* 文字の読み取りで選んだタグ：すぐに登録・移動・確認する作業では、先に確かめる画面を出す（ここで直せる） */
 function showTagConfirm(tag){
   const kind=(document.querySelector('input[name=mvk]:checked')||{}).value||"出庫";
-  const go={bulk:"この番号で入荷登録する",move:`この番号で${kind}する`,stocktake:"この番号で棚卸の確認をする"}[mode];
+  const go={bulk:"この番号で入荷登録する",move:`この番号で${kind}する`,stocktake:"この番号で棚卸の確認をする",clean:"この番号を清掃の一覧に入れる"}[mode];
   showResult("warn",`<h3>読み取ったサービスタグを確かめてください</h3>
     <div class="muted">文字の読み取りは、読み間違えることがあります。実物のラベルと見比べて、違っていれば直してから進んでください。</div>
     ${tagFixInput(tag)}
@@ -712,18 +778,28 @@ function handleScan(tag,fromOcr){
     }
     return;
   }
+  if(mode==="clean"){   // 清掃：一覧にためる（記録は「まとめて清掃済みにする」で）
+    if(!it){ beep(false); showResult("ng",`<h3>台帳にない機器です</h3><div class="tagbig">${esc(tag)}</div><div>清掃済みにできるのは、登録済みの機器だけです。先に「照会・登録」で登録してください。</div>`); return; }
+    if(it.status==="廃棄"){ beep(false); showResult("warn",`<h3>廃棄の機器です</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ 台帳では「廃棄」です。清掃の一覧には入れませんでした。</div>`); return; }
+    if(cleanQ.includes(tag)){ beep(false); showResult("warn",`<h3>すでに清掃の一覧にあります</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ 一覧：${cleanQ.length} 台</div>`); return; }
+    cleanQ.push(tag); saveCleanQ(); renderCleanPanel(); beep(true);
+    showResult("ok",`<h3>清掃の一覧に入れました（${cleanQ.length} 台目）</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ ${badge(it.status)} ／ ${cleanText(it)}</div><div class="muted">まだ記録していません。全部読み取ったら、下の「🧹 まとめて清掃済みにする」を押してください。</div>`);
+    return;
+  }
   if(mode==="move"){   // 出庫・入庫：保管場所（と棚番・状態）を変える
     const kind=(document.querySelector('input[name=mvk]:checked')||{}).value||"出庫";
     const toLoc=pickVal("moveLocBox"), toShelf=pickVal("moveShelfBox"), toSt=$("moveStatus").value;
     if(!toLoc){ beep(false); showResult("ng","<h3>移動先が未入力です</h3><div>上の「移動先の保管場所」を選ぶか入力してから、読み取ってください。</div>"); markNeed("moveLocBox"); return; }
     if(!it){ beep(false); showResult("ng",`<h3>台帳にない機器です</h3><div class="tagbig">${esc(tag)}</div><div>出庫・入庫できるのは、登録済みの機器だけです。先に「照会・登録」で登録してください。</div>`); return; }
-    const prev={loc:it.loc||"",shelf:it.shelf||"",status:it.status};
+    const prev={loc:it.loc||"",shelf:it.shelf||"",status:it.status,cleaned:it.cleaned||""};
     const parts=[];
     if(prev.loc!==toLoc) parts.push(`${prev.loc||"（場所なし）"} → ${toLoc}`);
     if(toShelf && prev.shelf!==toShelf) parts.push(`棚番 ${prev.shelf||"なし"} → ${toShelf}`);
     if(toSt && prev.status!==toSt) parts.push(`状態 ${prev.status} → ${toSt}`);
     if(!parts.length){ beep(false); showResult("warn",`<h3>すでに移動先にあります</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ ${esc(it.loc||"")}${it.shelf?` ／ 棚番：${esc(it.shelf)}`:""} ／ ${badge(it.status)}</div>`); return; }
-    it.loc=toLoc; if(toShelf) it.shelf=toShelf; if(toSt) it.status=toSt; it.updated=nowIso();
+    const unclean = kind==="入庫" && !!it.cleaned;   // 入庫したら「未清掃」に戻す（使われて戻ってきた機器）
+    if(unclean) parts.push("清掃 済→未");
+    it.loc=toLoc; if(toShelf) it.shelf=toShelf; if(toSt) it.status=toSt; if(unclean) it.cleaned=""; it.updated=nowIso();
     addLog(tag,kind,parts.join(" / ")); save(); renderAll(); beep(true);
     moveDone.add(tag); lastMove={tag,prev,kind,toLoc};
     showResult("ok",`<h3>${kind}しました</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ ${esc(parts.join(" ／ "))}</div><div class="muted">この画面で${kind}した台数：${moveDone.size} 台</div><div class="row"><button data-act="moveUndo" data-tag="${esc(tag)}">↩ 取り消す</button></div>`);
@@ -735,12 +811,12 @@ function handleScan(tag,fromOcr){
     if(!model){ beep(false); showResult("ng","<h3>機種が未選択です</h3><div>上の「入荷する機種」を選ぶか入力してから読み取ってください。</div>"); markNeed("bulkModelBox"); return; }
     if(it){ beep(false); showResult("warn",`<h3>登録済みです</h3><div class="tagbig">${esc(tag)}</div><div>${esc(it.model)} ／ ${badge(it.status)}</div>`); return; }
     const status=$("bulkStatus").value||"在庫";
-    addItem({tag,model,status,loc:pickVal("bulkLocBox"),shelf:pickVal("bulkShelfBox"),memo:pickVal("bulkMemoBox")});
+    addItem({tag,model,status,loc:pickVal("bulkLocBox"),shelf:pickVal("bulkShelfBox"),memo:pickVal("bulkMemoBox"),cleaned:$("bulkClean").checked?nowIso():""});
     offerAddToList("loc",pickVal("bulkLocBox")); offerAddToList("shelf",pickVal("bulkShelfBox")); offerAddToList("memo",pickVal("bulkMemoBox"));
     beep(true);
     const cnt=S.items.filter(i=>i.model===model&&i.status!=="廃棄").length;
     const common=pickVal("bulkMemoBox");
-    showResult("ok",`<h3>入荷登録しました${hint?"（注意あり）":""}</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)} ／ ${badge(status)} → 保有 ${cnt} 台${common?` ／ 共通メモ：${esc(common)}`:""}</div>${hint?`<div class="muted">${esc(hint)}</div>`:""}
+    showResult("ok",`<h3>入荷登録しました${hint?"（注意あり）":""}</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)} ／ ${badge(status)}${$("bulkClean").checked?" ／ 清掃済み":""} → 保有 ${cnt} 台${common?` ／ 共通メモ：${esc(common)}`:""}</div>${hint?`<div class="muted">${esc(hint)}</div>`:""}
       <div class="muted" style="margin-top:8px">この1台だけのメモ（任意）。次を読み取ると、入力中の内容は<b>自動で保存</b>されます。${common?"共通メモの後ろに「／」でつながります。":""}</div>
       <span class="pickbox" id="bmBox" data-list="memo" data-ph="この1台のメモ"></span>
       <div class="row"><button data-act="bmSave">この1台にメモを付ける</button></div>`);
@@ -776,8 +852,9 @@ function showItem(it,fromOcr){
   showResult("ok",`<h3>登録済みの機器</h3>
     <div class="tagbig">${esc(it.tag)}</div>
     <div>${esc(it.model)} ／ ${badge(it.status)} ／ ${esc(it.loc||"場所未設定")}${it.shelf?` ／ 棚番：${esc(it.shelf)}`:""}${it.memo?` ／ メモ：${esc(it.memo)}`:""}</div>
+    <div>${cleanText(it)}</div>
     <div class="muted">最終更新 ${fmt(it.updated)}</div>
-    <div class="row">${btns}<button data-act="edit" data-tag="${esc(it.tag)}">詳細編集</button></div>
+    <div class="row">${btns}<button data-act="cleanToggle" data-tag="${esc(it.tag)}">${it.cleaned?"未清掃に戻す":"🧹 清掃済みにする"}</button><button data-act="edit" data-tag="${esc(it.tag)}">詳細編集</button></div>
     ${fromOcr?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="muted">文字の読み取り結果です。実物のサービスタグと違うときは、直して調べ直せます。</div>${tagFixInput(it.tag)}<div class="row"><button data-act="fixTagGo">このタグで調べ直す</button></div></div>`:""}`);
 }
 
@@ -793,25 +870,26 @@ function showUnknown(tag,fromStocktake,hint,fromOcr){
         <label>保管場所／使用者<span class="pickbox" id="nfLocBox" data-list="loc" data-ph="場所・使用者を入力"></span></label>
         <label>棚番<span class="pickbox" id="nfShelfBox" data-list="shelf" data-ph="棚番を入力"></span></label>
         <label class="full">メモ<span class="pickbox" id="nfMemoBox" data-list="memo" data-ph="メモを入力"></span></label>
+        <label class="full keepbox"><input type="checkbox" id="nfClean"${keepForm&&lastCl?" checked":""}><span>清掃済み</span></label>
       </div>
-      <label class="keepbox"><input type="checkbox" id="nfKeep"${keepForm?" checked":""}><span>入力した内容を保持する<br><span class="muted">チェックすると、次の登録フォームに、機種・状態・保管場所・棚番・メモを最初から入れます</span></span></label>
+      <label class="keepbox"><input type="checkbox" id="nfKeep"${keepForm?" checked":""}><span>入力した内容を保持する<br><span class="muted">チェックすると、次の登録フォームに、機種・状態・保管場所・棚番・メモ・清掃済みを最初から入れます</span></span></label>
       <div class="row"><button class="primary" type="submit">登録</button><button type="button" data-act="dismiss">閉じる</button>
       <span class="muted">${keepForm?"前回登録した内容が入っています（変更できます）。":""}機種が一覧にないときは、そのまま入力してください（${models.length}機種を登録済み）</span></div>
     </form>`);
   const k=(v)=>keepForm?v:"";   // 保持しないときは、空から
   mountPick("nfModelBox",k(lastModel)); mountPick("nfLocBox",k(lastLoc)); mountPick("nfShelfBox",k(lastShelf)); mountPick("nfMemoBox",k(lastMemo));
 }
-/* 直前に登録した内容（機種・状態・保管場所・棚番・メモ）と、それを次の登録フォームに入れるか（keepForm）。アプリを開き直しても残す
+/* 直前に登録した内容（機種・状態・保管場所・棚番・メモ・清掃済み）と、それを次の登録フォームに入れるか（keepForm）。アプリを開き直しても残す
    前回の内容は、保持しないときも覚えておく（あとで「保持する」にしたとき、最新の内容が入るように） */
 const LAST_KEY="pc_inventory_last_v1";
-let lastModel="", lastLoc="", lastShelf="", lastStatus="", lastMemo="", keepForm=true;
-try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); lastStatus=String(x.status||""); lastMemo=String(x.memo||""); if(x.keep===false) keepForm=false; } }catch(e){}
-function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf,status:lastStatus,memo:lastMemo,keep:keepForm})); }catch(e){} }
+let lastModel="", lastLoc="", lastShelf="", lastStatus="", lastMemo="", lastCl=false, keepForm=true;
+try{ const x=JSON.parse(localStorage.getItem(LAST_KEY)); if(x&&typeof x==="object"){ lastModel=String(x.model||""); lastLoc=String(x.loc||""); lastShelf=String(x.shelf||""); lastStatus=String(x.status||""); lastMemo=String(x.memo||""); lastCl=x.clean===true; if(x.keep===false) keepForm=false; } }catch(e){}
+function saveLast(){ try{ localStorage.setItem(LAST_KEY,JSON.stringify({model:lastModel,loc:lastLoc,shelf:lastShelf,status:lastStatus,memo:lastMemo,clean:lastCl,keep:keepForm})); }catch(e){} }
 
-function addItem({tag,model,status,loc,shelf,memo}){
-  S.items.push({tag,model,status,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null});
+function addItem({tag,model,status,loc,shelf,memo,cleaned}){
+  S.items.push({tag,model,status,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null,cleaned:cleaned||""});
   lastModel=model; lastLoc=loc||""; lastShelf=shelf||""; saveLast();
-  addLog(tag,"新規登録",`${model} / ${status}`);
+  addLog(tag,"新規登録",`${model} / ${status}${cleaned?" / 清掃済み":""}`);
   save(); renderAll();
 }
 
@@ -824,11 +902,12 @@ $("result").addEventListener("submit",e=>{
   const model=pickVal("nfModelBox");
   if(!model){ alert("機種を選ぶか、入力してください。"); return; }
   const nfLoc=pickVal("nfLocBox"), nfShelf=pickVal("nfShelfBox"), nfMemo=pickVal("nfMemoBox");
-  lastStatus=$("nfStatus").value; lastMemo=nfMemo;   // 機種・保管場所・棚番は addItem で覚える
-  addItem({tag,model,status:$("nfStatus").value,loc:nfLoc,shelf:nfShelf,memo:nfMemo});
+  const nfCl=!!($("nfClean")&&$("nfClean").checked);
+  lastStatus=$("nfStatus").value; lastMemo=nfMemo; lastCl=nfCl;   // 機種・保管場所・棚番は addItem で覚える
+  addItem({tag,model,status:$("nfStatus").value,loc:nfLoc,shelf:nfShelf,memo:nfMemo,cleaned:nfCl?nowIso():""});
   offerAddToList("loc",nfLoc); offerAddToList("shelf",nfShelf); offerAddToList("memo",nfMemo);
   if(f.dataset.st==="1"){ const it=find(tag); it.checked=nowIso(); save(); }
-  showResult("ok",`<h3>登録しました</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)}</div>`);
+  showResult("ok",`<h3>登録しました</h3><div class="tagbig">${esc(tag)}</div><div>${esc(model)}${nfCl?" ／ 清掃済み":""}</div>`);
   readyNext();
 });
 $("result").addEventListener("change",e=>{ if(e.target.id==="nfKeep"){ keepForm=e.target.checked; saveLast(); } });   // 「入力した内容を保持する」
@@ -845,7 +924,7 @@ $("result").addEventListener("click",e=>{
   if(act==="moveUndo"){   // 直前の出庫・入庫を取り消す（元の場所・棚番・状態に戻す）
     const it=find(b.dataset.tag);
     if(!it||!lastMove||lastMove.tag!==b.dataset.tag){ showResult("warn","<h3>取り消せません</h3><div>取り消せるのは、直前の1台だけです。台帳の「編集」から直してください。</div>"); return; }
-    const pv=lastMove.prev; it.loc=pv.loc; it.shelf=pv.shelf; it.status=pv.status; it.updated=nowIso();
+    const pv=lastMove.prev; it.loc=pv.loc; it.shelf=pv.shelf; it.status=pv.status; if(pv.cleaned!==undefined) it.cleaned=pv.cleaned; it.updated=nowIso();
     addLog(it.tag,"取り消し",`${lastMove.kind}を取り消し（${lastMove.toLoc} → ${pv.loc||"（場所なし）"}）`); moveDone.delete(it.tag); lastMove=null;
     save(); renderAll();
     showResult("warn",`<h3>取り消しました</h3><div class="tagbig">${esc(it.tag)}</div><div>${esc(it.model)} ／ ${esc(it.loc||"（場所なし）")}${it.shelf?` ／ 棚番：${esc(it.shelf)}`:""} ／ ${badge(it.status)}</div>`);
@@ -865,6 +944,8 @@ $("result").addEventListener("click",e=>{
   if(act==="ocrRotR") ocrSelRotate(true);
   if(act==="ocrEdit"){ $("result").innerHTML=""; $("scanInput").value=b.dataset.tag; $("scanInput").focus(); }
   if(act==="status"){ changeStatus(b.dataset.tag,b.dataset.st); const it=find(b.dataset.tag); if(it) showItem(it); }
+  if(act==="cleanToggle"){ const it=find(b.dataset.tag); if(it){ setCleaned(it,!it.cleaned); save(); renderAll(); showItem(it); } }
+  if(act==="cleanUndo") undoClean();
   if(act==="edit"){ openEdit(b.dataset.tag); }
 });
 
@@ -885,6 +966,7 @@ function openEdit(tag){
   $("editTag").textContent=tag;
   mountPick("editModelBox",it.model); mountPick("editLocBox",it.loc||""); mountPick("editShelfBox",it.shelf||""); mountPick("editMemoBox",it.memo||"");
   $("editStatus").value=it.status;
+  $("editClean").checked=!!it.cleaned; $("editCleanAt").textContent=it.cleaned?`（${cleanWhen(it)||"日時不明"}）`:"";
   $("editDlg").showModal();
   const a=document.activeElement;   // 念のため：入力欄が選ばれていたら外す（一覧を勝手に開かない）
   if(a&&a.classList&&a.classList.contains("pk-in")){ a.blur(); pkClose(a.closest(".pickbox")); }
@@ -899,7 +981,9 @@ $("editForm").addEventListener("submit",(ev)=>{
   if(it.status!==$("editStatus").value) changes.push(`状態 ${it.status} → ${$("editStatus").value}`);
   if((it.loc||"")!==loc) changes.push("場所変更");
   if((it.shelf||"")!==shelf) changes.push(`棚番 ${it.shelf||"なし"} → ${shelf||"なし"}`);
-  it.model=model; it.status=$("editStatus").value; it.loc=loc; it.shelf=shelf; it.memo=memo;
+  const cl=$("editClean").checked, newCl=cl?(it.cleaned||nowIso()):"";
+  if(!!it.cleaned!==cl) changes.push(cl?"清掃 未→済":"清掃 済→未");
+  it.model=model; it.status=$("editStatus").value; it.loc=loc; it.shelf=shelf; it.memo=memo; it.cleaned=newCl;
   it.updated=nowIso();
   if(changes.length) addLog(editingTag,"編集",changes.join(" / "));
   save(); renderAll();
@@ -930,7 +1014,7 @@ function renderBackup(){
 }
 $("backupBanner").addEventListener("click",async e=>{ if(e.target.dataset.act==="backup"){ const m=await exportCsv(); alert(m); } });
 function renderAll(){
-  renderBackup(); renderStats(); renderModelList(); renderModels(); renderLedger(); renderStocktake(); renderLog(); renderData(); renderSync();
+  renderBackup(); renderStats(); renderModelList(); renderModels(); renderLedger(); renderStocktake(); renderLog(); renderData(); renderSync(); renderCleanPanel();
 }
 function renderStats(){
   const act=S.items.filter(i=>i.status!=="廃棄");
@@ -983,31 +1067,33 @@ $("tab-models").addEventListener("change",e=>{
   S.minStock[m]=Math.max(0,parseInt(e.target.value,10)||0); markSettings(); save(); renderModels();
 });
 
-let ledgerQ="", ledgerStatus="", ledgerModel="";
+let ledgerQ="", ledgerStatus="", ledgerModel="", ledgerClean="";
 function renderLedger(){
   const models=[...new Set(S.items.map(i=>i.model))].sort();
   const q=ledgerQ.trim().toUpperCase();
   const list=S.items.filter(i=>
-    (!ledgerStatus||i.status===ledgerStatus)&&(!ledgerModel||i.model===ledgerModel)&&
+    (!ledgerStatus||i.status===ledgerStatus)&&(!ledgerModel||i.model===ledgerModel)&&(!ledgerClean||(ledgerClean==="済")===!!i.cleaned)&&
     (!q||(i.tag+" "+i.model+" "+(i.loc||"")+" "+(i.shelf||"")+" "+(i.memo||"")).toUpperCase().includes(q))
   ).sort((a,b)=>a.model.localeCompare(b.model)||a.tag.localeCompare(b.tag));
   const rows=list.map(i=>`<tr>
     <td class="tag">${esc(i.tag)}</td><td>${esc(i.model)}</td>
-    <td>${badge(i.status)}</td><td>${esc(i.loc||"")}</td><td>${esc(i.shelf||"")}</td><td>${esc(i.memo||"")}</td><td class="muted">${fmt(i.updated)}</td>
+    <td>${badge(i.status)}</td><td>${esc(i.loc||"")}</td><td>${esc(i.shelf||"")}</td><td style="white-space:nowrap">${cleanCell(i)}</td><td>${esc(i.memo||"")}</td><td class="muted">${fmt(i.updated)}</td>
     <td style="white-space:nowrap"><button class="sm" data-edit="${esc(i.tag)}">編集</button>${isMember()?"":` <button class="sm danger" data-del="${esc(i.tag)}">削除</button>`}</td></tr>`).join("");
   const keepFocus = document.activeElement && document.activeElement.id==="fQ";
   $("tab-ledger").innerHTML=`<div class="filters">
     <input type="search" id="fQ" placeholder="サービスタグ・機種・場所で検索" value="${esc(ledgerQ)}">
     <select id="fModel"><option value="">全機種</option>${models.map(m=>`<option ${m===ledgerModel?"selected":""}>${esc(m)}</option>`).join("")}</select>
-    <select id="fStatus"><option value="">全状態</option>${STATUS.map(s=>`<option ${s===ledgerStatus?"selected":""}>${s}</option>`).join("")}</select></div>
+    <select id="fStatus"><option value="">全状態</option>${STATUS.map(s=>`<option ${s===ledgerStatus?"selected":""}>${s}</option>`).join("")}</select>
+    <select id="fClean"><option value="">清掃：すべて</option><option value="済"${ledgerClean==="済"?" selected":""}>清掃済み</option><option value="未"${ledgerClean==="未"?" selected":""}>未清掃</option></select></div>
     <div class="muted" style="margin-bottom:6px">${list.length} 件</div>
-    ${list.length?`<div class="tablewrap"><table><thead><tr><th>サービスタグ</th><th>機種</th><th>状態</th><th>場所／使用者</th><th>棚番</th><th>メモ</th><th>更新</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">該当する機器はありません。</div>`}`;
+    ${list.length?`<div class="tablewrap"><table><thead><tr><th>サービスタグ</th><th>機種</th><th>状態</th><th>場所／使用者</th><th>棚番</th><th>清掃</th><th>メモ</th><th>更新</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:`<div class="empty">該当する機器はありません。</div>`}`;
   if(keepFocus){ const f=$("fQ"); f.focus(); f.setSelectionRange(f.value.length,f.value.length); }
 }
 $("tab-ledger").addEventListener("input",e=>{ if(e.target.id==="fQ"){ ledgerQ=e.target.value; renderLedger(); } });
 $("tab-ledger").addEventListener("change",e=>{
   if(e.target.id==="fModel"){ ledgerModel=e.target.value; renderLedger(); }
   if(e.target.id==="fStatus"){ ledgerStatus=e.target.value; renderLedger(); }
+  if(e.target.id==="fClean"){ ledgerClean=e.target.value; renderLedger(); }
 });
 $("tab-ledger").addEventListener("click",e=>{
   const ed=e.target.closest("[data-edit]"); if(ed) openEdit(ed.dataset.edit);
@@ -1070,7 +1156,7 @@ function shareBoxHtml(){
   return `<div class="syncbox">
       <h3>👥 ほかの人と使う（共有リンク）</h3>
       <div class="muted">リンクを送るだけで、合言葉なしで使えます。<b>どちらのリンクを持っている人も、閲覧・編集・出庫入庫・新規登録ができます</b>（機器の削除・プルダウンの項目・最低在庫・棚卸の開始は、このアプリ（管理者）からだけ）。渡す相手に注意してください。</div>
-      ${old?`<div class="muted" style="color:var(--ng)">⚠ スプレッドシート側のコードが古いため、まだ使えません。Apps Script を最新のコード（版6）に更新してから、上の「今すぐ同期」を押してください。</div>`:""}
+      ${old?`<div class="muted" style="color:var(--ng)">⚠ スプレッドシート側のコードが古いため、まだ使えません。Apps Script を最新のコード（版7）に更新してから、上の「今すぐ同期」を押してください。</div>`:""}
       <div class="formgrid">
         <label class="full">スマホで読み取り・登録する人用（このアプリ）<input type="text" id="shApp" readonly value="${esc(L.app)}"></label>
         <label class="full">パソコンで見る・編集する人用（閲覧用ページ）<input type="text" id="shView" readonly value="${esc(L.view)}"></label>
@@ -1182,9 +1268,16 @@ function parseCSV(text){
   row.push(cur); if(row.some(x=>x!=="")) rows.push(row);
   return rows;
 }
+/* CSVの「清掃」の列：日付なら清掃した日時、「未」や空なら未清掃、そのほかの文字（済・○ など）は清掃済み（すでに清掃済みなら、その日時のまま） */
+function csvClean(v,cur){
+  v=String(v||"").trim();
+  if(!v||/^(未|未清掃|-|－|ー|×|✕|0|false|no|いいえ)$/i.test(v)) return "";
+  if(/^\d{4}[-\/]\d{1,2}[-\/]\d{1,2}/.test(v)&&!isNaN(new Date(v))) return new Date(v).toISOString();
+  return cur||nowIso();
+}
 async function exportCsv(){
-  const head=["サービスタグ","機種","状態","場所","棚番","メモ","更新日時"];
-  const lines=[head].concat(S.items.slice().sort((a,b)=>a.model.localeCompare(b.model)||a.tag.localeCompare(b.tag)).map(i=>[i.tag,i.model,i.status,i.loc||"",i.shelf||"",i.memo||"",i.updated]));
+  const head=["サービスタグ","機種","状態","場所","棚番","メモ","更新日時","清掃"];
+  const lines=[head].concat(S.items.slice().sort((a,b)=>a.model.localeCompare(b.model)||a.tag.localeCompare(b.tag)).map(i=>[i.tag,i.model,i.status,i.loc||"",i.shelf||"",i.memo||"",i.updated,i.cleaned||""]));
   const blob=new Blob(["﻿"+lines.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
   const fname=`pc_inventory_${new Date().toISOString().slice(0,10)}.csv`;
   const done=(m)=>{ S.lastBackup=nowIso(); save(); renderAll(); return m; };
@@ -1207,14 +1300,14 @@ $("tab-data").addEventListener("click",async e=>{
   if(id==="csvInBtn") $("csvIn").click();
   if(id==="clearAll" && syncOn()){   // スプレッドシートが正本なので、スプレッドシートの台帳からも削除する
     if(confirm("すべての機器を削除します。クラウド（スプレッドシート）の台帳からも削除されます（「日次バックアップ」シートに、その日の最初の書き込み前の状態が残ります）。元に戻せません。よろしいですか？")){
-      S={items:[],log:S.log,minStock:S.minStock,stocktakeStart:null,lists:S.lists,base:S.base,fp:S.fp,logV:2,setRev:(S.setRev||0)+1,setSent:S.setSent||0}; addLog("-","すべて削除",""); save(); clearTimeout(syTimer); renderAll(); $("result").innerHTML="";
+      S={items:[],log:S.log,minStock:S.minStock,stocktakeStart:null,lists:S.lists,base:S.base,fp:S.fp,logV:2,clv:1,setRev:(S.setRev||0)+1,setSent:S.setSent||0}; addLog("-","すべて削除",""); save(); clearTimeout(syTimer); renderAll(); $("result").innerHTML="";
       pushNow(true,true);
     }
     return;
   }
   if(id==="clearAll"){   // つながっていない端末：この端末の中だけを空にする
     if(confirm("この端末のすべての機器と履歴を削除します。元に戻せません。よろしいですか？")){
-      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:S.lists,logV:2}; save(); renderAll(); $("result").innerHTML="";
+      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:S.lists,logV:2,clv:1}; save(); renderAll(); $("result").innerHTML="";
     }
   }
 });
@@ -1229,7 +1322,7 @@ $("tab-data").addEventListener("change",async e=>{
   const rows=parseCSV(text);
   const head=(rows.shift()||[]).map(h=>h.trim());
   const col=(n)=>head.indexOf(n);
-  const ci={tag:col("サービスタグ"),model:col("機種"),st:col("状態"),loc:col("場所"),shelf:col("棚番"),memo:col("メモ")};
+  const ci={tag:col("サービスタグ"),model:col("機種"),st:col("状態"),loc:col("場所"),shelf:col("棚番"),memo:col("メモ"),cl:col("清掃")};
   if(ci.tag<0||ci.model<0){ $("dataMsg").textContent="取り込めません：1行目に「サービスタグ」「機種」の列名が必要です。"; e.target.value=""; return; }
   let add=0,upd=0,skip=0;
   rows.forEach(r=>{
@@ -1237,9 +1330,10 @@ $("tab-data").addEventListener("change",async e=>{
     if(!tag||!model){ skip++; return; }
     const st=STATUS.includes((r[ci.st]||"").trim())?r[ci.st].trim():"在庫";
     const loc=ci.loc>=0?(r[ci.loc]||"").trim():"", memo=ci.memo>=0?(r[ci.memo]||"").trim():"", shelf=ci.shelf>=0?(r[ci.shelf]||"").trim():undefined;   // 棚番の列が無いCSVでは、既存の棚番を消さない
+    const clv=ci.cl>=0?String(r[ci.cl]||"").trim():undefined;   // 清掃の列が無いCSVでは、既存の清掃の記録を消さない
     const it=find(tag);
-    if(it){ Object.assign(it,{model,status:st,loc,memo,updated:nowIso()}); if(shelf!==undefined) it.shelf=shelf; upd++; }
-    else { S.items.push({tag,model,status:st,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null}); add++; }
+    if(it){ Object.assign(it,{model,status:st,loc,memo,updated:nowIso()}); if(shelf!==undefined) it.shelf=shelf; if(clv!==undefined) it.cleaned=csvClean(clv,it.cleaned); upd++; }
+    else { S.items.push({tag,model,status:st,loc,shelf:shelf||"",memo,updated:nowIso(),checked:null,cleaned:clv===undefined?"":csvClean(clv,"")}); add++; }
   });
   addLog("-","CSV取り込み",`追加${add} / 更新${upd} / 除外${skip}`);
   save(); renderAll();
@@ -1264,7 +1358,7 @@ const SY_ERR={
   empty_overwrite:"台帳が空のデータで上書きされるのを、サーバー側で止めました。",
   bad_request:"送った内容をサーバーが理解できませんでした。",
   server_error:"サーバー側でエラーが起きました。",
-  need_v6:"スプレッドシート側のコードが古いため、同期を止めています（この端末の内容は残っています）。管理者が Apps Script を最新のコード（版6）に更新すると、自動で再開します。"
+  need_new:"スプレッドシート側のコードが古いため、同期を止めています（この端末の内容は残っています）。管理者が Apps Script を最新のコード（版7）に更新すると、自動で再開します。"
 };
 function syncOn(){ return !!(SY.url&&(SY.key||SY.member)); }
 function isMember(){ return !!(SY.url&&SY.member&&!SY.key); }   // 共有リンクで参加した端末（合言葉なし）
@@ -1293,12 +1387,12 @@ async function api(action,extra,creds){
 }
 const syErrText=(j)=>SY_ERR[j.error]||("送信できませんでした："+(j.message||j.error));
 
-/* ---------- 差分の同期（スプレッドシート側のコードは版6） ----------
+/* ---------- 差分の同期（スプレッドシート側のコードは版7） ----------
    前回の同期で受け取った台帳を「基準」（S.base）として覚え、基準から変わった項目だけを送る。
    スプレッドシートは、複数の端末（このアプリ・閲覧画面・8Fなど）の変更をまとめた最新の台帳を返すので、それに置き換える。
    同じ機器の別々の項目を別の端末で変えても、両方残る。通信中にこの端末で変えた分は、受け取った台帳に重ねて、次の同期で送る */
-const MIN_VER=6;   // この版のアプリが前提とする、スプレッドシート側のコードの版
-const pickF=(i)=>({model:i.model||"",status:i.status||"",loc:i.loc||"",shelf:i.shelf||"",memo:i.memo||"",checked:i.checked||""});
+const MIN_VER=7;   // この版のアプリが前提とする、スプレッドシート側のコードの版
+const pickF=(i)=>({model:i.model||"",status:i.status||"",loc:i.loc||"",shelf:i.shelf||"",memo:i.memo||"",checked:i.checked||"",cleaned:i.cleaned||""});
 function baseOf(items){ const m={}; items.forEach(i=>{ m[i.tag]=pickF(i); }); return m; }
 function diffItems(base,items){
   const patches=[], seen=new Set();
@@ -1317,7 +1411,7 @@ function applyDiff(items,d){
   const del=new Set(d.deletes), out=items.filter(i=>!del.has(i.tag)).map(i=>Object.assign({},i));   // 複製してから重ねる（元の配列＝基準を書き換えない）
   d.patches.forEach(p=>{
     let it=out.find(i=>i.tag===p.tag);
-    if(!it){ if(!p.create) return; it={tag:p.tag,model:"",status:"在庫",loc:"",shelf:"",memo:"",updated:p.at,checked:null}; out.push(it); }
+    if(!it){ if(!p.create) return; it={tag:p.tag,model:"",status:"在庫",loc:"",shelf:"",memo:"",updated:p.at,checked:null,cleaned:""}; out.push(it); }
     Object.assign(it,p.fields); if(!it.checked) it.checked=null; if(p.at>(it.updated||"")) it.updated=p.at;
   });
   return out;
@@ -1330,6 +1424,8 @@ function mergeLogs(a,b){
 }
 function persistLocal(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }   // 同期の結果の保存（送信の予約はしない）
 async function syncV3(force){
+  // スプレッドシート側のコードが古いと分かっているときは、先に版だけ確かめる（古いコードには変更を送らない。古いコードは台帳を書き直すとき、清掃の列を消してしまうため）
+  if((SY.ver||MIN_VER)<MIN_VER){ const p=await api("ping"); if(!p.ok) return p; SY.ver=p.ver||1; if(SY.ver<MIN_VER) return {ok:false,error:"need_new",ver:SY.ver}; }
   if(!S.base){   // 初めて同期する：スプレッドシートにあって、この端末にもある機器だけを基準にする（スプレッドシートにしか無い機器を、消してしまわないため）
     const p=await api("pull"); if(!p.ok) return p;
     const local=new Set(S.items.map(i=>i.tag)); S.base=baseOf(cleanList(p.items).filter(i=>local.has(i.tag))); persistLocal();
@@ -1342,7 +1438,7 @@ async function syncV3(force){
   const j=await api("sync",{data});
   if(!j.ok) return j;
   // スプレッドシート側が古いときは、受け取った台帳で置き換えない（この端末の内容を残し、更新されたら送り直す）
-  if((j.ver||1)<MIN_VER) return {ok:false,error:"need_v6",ver:j.ver};
+  if((j.ver||1)<MIN_VER) return {ok:false,error:"need_new",ver:j.ver};
   const lk=(l)=>[l.t,l.tag,l.act,l.note].join("|"), sentKeys=new Set(sendLogs.map(lk));
   S.log.forEach(l=>{ if(l.p && sentKeys.has(lk(l))) delete l.p; });   // 送れた履歴の「未送信」の印を外す
   if(sendSet) S.setSent=setRev;
@@ -1398,7 +1494,8 @@ function cleanItem(x){
   if(!tag||!model) return null;
   const st=STATUS.includes(String(x.status).trim())?String(x.status).trim():"在庫";
   const ts=(v)=>{ const s=String(v??"").trim(); return s&&!isNaN(new Date(s))?new Date(s).toISOString():""; };
-  return {tag,model,status:st,loc:String(x.loc??"").trim(),shelf:String(x.shelf??"").trim(),memo:String(x.memo??"").trim(),updated:ts(x.updated)||nowIso(),checked:ts(x.checked)||null};
+  const cl=String(x.cleaned??"").trim();   // 清掃した日時（スプレッドシートを手で直した「済」などの文字は、そのまま）
+  return {tag,model,status:st,loc:String(x.loc??"").trim(),shelf:String(x.shelf??"").trim(),memo:String(x.memo??"").trim(),updated:ts(x.updated)||nowIso(),checked:ts(x.checked)||null,cleaned:cl?(ts(cl)||cl):""};
 }
 async function restoreNow(joining){   // joining：共有リンクで参加するとき（確認なし・空の台帳でもよい）
   if(!syncOn()) return "先に接続先URLと合言葉を設定してください。";
@@ -1415,7 +1512,7 @@ async function restoreNow(joining){   // joining：共有リンクで参加す�
   const log=(Array.isArray(j.log)?j.log:[]).slice(0,200).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")}));
   let minStock={}; if(j.minStock&&typeof j.minStock==="object") Object.keys(j.minStock).forEach(k=>{ const n=parseInt(j.minStock[k],10); if(n>0) minStock[k]=n; });
   // プルダウンの項目がまだ一度も保存されていないときは、この端末の項目を残す
-  S={items,log,minStock,base:baseOf(items),stocktakeStart:j.stocktakeStart||null,lastBackup:S.lastBackup,lists:(j.lists&&typeof j.lists==="object")?normLists(j.lists):S.lists,fp:j.fp||null,logV:2,setRev:0,setSent:0};
+  S={items,log,minStock,base:baseOf(items),stocktakeStart:j.stocktakeStart||null,lastBackup:S.lastBackup,lists:(j.lists&&typeof j.lists==="object")?normLists(j.lists):S.lists,fp:j.fp||null,logV:2,clv:1,setRev:0,setSent:0};
   save(); clearTimeout(syTimer);
   SY.dirty=false; SY.lastOk=nowIso(); SY.lastErr=""; sySave();
   renderAll(); $("result").innerHTML="";
@@ -1433,7 +1530,7 @@ function renderSync(){
   const s=syncState(), bar=$("syncBar");
   bar.className="syncbar "+s.cls; bar.textContent=s.t;
   const d=$("syDetail");
-  const verNote=(syncOn()&&!isMember()&&SY.ver)?`　（スプレッドシート側のコード：版${SY.ver}${SY.ver<MIN_VER?"。版6に更新してください（更新するまで同期できません）":""}）`:"";   // 貼り替えが済んだかを、ここで確かめられる
+  const verNote=(syncOn()&&!isMember()&&SY.ver)?`　（スプレッドシート側のコード：版${SY.ver}${SY.ver<MIN_VER?"。版7に更新してください（更新するまで同期できません）":""}）`:"";   // 貼り替えが済んだかを、ここで確かめられる
   if(d) d.textContent=!syncOn()?"":(SY.lastErr?"⚠ "+SY.lastErr:(SY.lastOk?"最後に保存できた時刻："+fmt(SY.lastOk):"まだ1回も送信していません。"))+verNote;
 }
 $("syncBar").addEventListener("click",()=>showTab("data"));
@@ -1455,7 +1552,7 @@ $("tab-data").addEventListener("click",async e=>{
       if(p.role && p.role!=="owner"){ msg("この合言葉は、在庫管理アプリでは使えません。スプレッドシートの Apps Script に書いた KEY を入れてください。"); return; }
       const changed=(url!==SY.url||key!==SY.key);
       SY.url=url; SY.key=key; SY.ver=p.ver||1; if(changed){ SY.lastOk=null; SY.dirty=false; } SY.lastErr=""; sySave(); renderSync();
-      msg(`接続できました（スプレッドシート「${p.sheet}」・台帳 ${p.rows} 台）。`+((p.ver||1)<MIN_VER?`⚠ スプレッドシート側のコードが版${p.ver||1}です。版6に更新するまで同期できません。`:"")+(p.rows>0&&(sampleLeft()||!S.items.length)?" 既にデータがあります。「スプレッドシートから復元」を押してください。":" 次に「今すぐ送信」を押すと、この端末のデータを送ります。"));
+      msg(`接続できました（スプレッドシート「${p.sheet}」・台帳 ${p.rows} 台）。`+((p.ver||1)<MIN_VER?`⚠ スプレッドシート側のコードが版${p.ver||1}です。版7に更新するまで同期できません。`:"")+(p.rows>0&&(sampleLeft()||!S.items.length)?" 既にデータがあります。「スプレッドシートから復元」を押してください。":" 次に「今すぐ送信」を押すと、この端末のデータを送ります。"));
     }catch(err){ msg(netErr(err)); }
   }
   if(id==="syPush"){
@@ -1476,7 +1573,7 @@ $("tab-data").addEventListener("click",async e=>{
   if(id==="syOff" && isMember()){
     if(confirm("共有の台帳への参加をやめます。この端末に読み込んだ台帳は消えます（スプレッドシートのデータは消えません）。よろしいですか？")){
       SY={url:"",key:"",member:false,name:SY.name||"",dirty:false,lastOk:null,lastErr:""}; sySave(); clearTimeout(syTimer);
-      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2}; persistLocal(); renderAll(); renderSync(); $("result").innerHTML="";
+      S={items:[],log:[],minStock:{},stocktakeStart:null,lists:defaultLists(),logV:2,clv:1}; persistLocal(); renderAll(); renderSync(); $("result").innerHTML="";
     }
     return;
   }
@@ -1720,7 +1817,7 @@ $("ocrFile").addEventListener("change",e=>{ const f=e.target.files[0]; e.target.
    iPhoneのホーム画面アプリは、公開した新しい版を取り込まず、古いページを使い続けることがある（保存期間は10分）。
    起動時とアプリに戻ったときに version.json を確認し、版が違えば、URLに「?v=版番号」を付けて開き直す。
    データ（端末内の保存）は、URLが変わっても消えない。BUILD は公開時に書き換える（開発中は "dev" で、確認しない） */
-const BUILD="20261128-124157";
+const BUILD="20261128-131924";
 /* ---------- 共有リンクで参加（共有メンバー） ----------
    アドレスの「#s=」に、スプレッドシートの接続先が入っている（合言葉は使わない）。
    ホーム画面に追加したときも参加できるよう、アドレスの「#s=」は消さない（参加済みなら、何もしない） */
@@ -1744,7 +1841,7 @@ async function joinFromLink(u){
     showResult("","<h3>共有の台帳に接続しています…</h3>");
     let p;
     try{ p=await api("ping",{},{url:u,key:""}); }catch(e){ showResult("ng",`<h3>接続できませんでした</h3><div>${esc(netErr(e))}</div>`); return; }
-    if(!p.ok || (p.ver||1)<MIN_VER){ showResult("ng","<h3>まだ参加できません</h3><div>スプレッドシート側のコードが古いため、参加できません。管理者に、Apps Script を最新のコード（版6）に更新してもらってください。</div>"); return; }
+    if(!p.ok || (p.ver||1)<MIN_VER){ showResult("ng","<h3>まだ参加できません</h3><div>スプレッドシート側のコードが古いため、参加できません。管理者に、Apps Script を最新のコード（版7）に更新してもらってください。</div>"); return; }
     if(S.items.length && !sampleLeft() && !confirm(`この端末のデータ（${S.items.length}台）を、共有の台帳（${p.rows}台）で置き換えます。よろしいですか？\n（必要なら「キャンセル」して、先に「データ」タブでCSVに書き出してください）`)){ $("result").innerHTML=""; return; }
     clearTimeout(syTimer);
     SY={url:u,key:"",member:true,name:SY.name||"",dirty:false,lastOk:null,lastErr:"",ver:p.ver}; sySave();
