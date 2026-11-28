@@ -39,10 +39,14 @@ input[type=text],input[type=search],input[type=password],select{font:inherit;pad
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .banner{border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:12px;background:var(--warn-bg);color:var(--warn)}
 .banner.err{background:var(--ng-bg);color:var(--ng)}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:10px;margin-bottom:14px}
-.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:10px;margin-bottom:14px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;text-align:left;color:var(--text);font:inherit;cursor:pointer}   /* 数字の札：押すと、その機器の一覧へ */
+.stat:hover{background:var(--card);border-color:var(--accent)}
+.stat.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
 .stat b{display:block;font-size:24px;line-height:1.2}
 .stat span{font-size:12px;color:var(--sub)}
+.stat.warn b{color:var(--warn)}
+.qerr{color:var(--ng)}
 .tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:12px}
 .tabs button{border:none;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 16px}
 .tabs button.on{border-bottom-color:var(--accent);color:var(--accent);font-weight:700}
@@ -58,25 +62,46 @@ input[type=text],input[type=search],input[type=password],select{font:inherit;pad
 .bar{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--gray-bg);min-width:70px}
 .bar i{display:block;height:100%}
 /* 機種別：PCは表の形、スマホは台数の札 */
-.mhead,.mrow{display:grid;grid-template-columns:minmax(190px,1.7fr) repeat(7,74px) minmax(110px,1fr);gap:8px;align-items:center;padding:8px 10px}
+.mhead,.mrow{display:grid;grid-template-columns:minmax(150px,1.7fr) repeat(8,66px) minmax(100px,1fr);gap:8px;align-items:center;padding:8px 10px}
 .mhead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line)}
-.mhead span:not(:first-child):not(:last-child),.mrow .n{text-align:right;font-variant-numeric:tabular-nums}
+.mhead .h-n,.mrow .n{text-align:right;font-variant-numeric:tabular-nums}
 .mrow{border-bottom:1px solid var(--line);cursor:pointer}
 .mrow:hover{background:var(--gray-bg)}
 .mrow .name{font-weight:700}
+.mrow .n{border-radius:6px;padding:0 4px}
 .mrow .n.zero{color:var(--sub);opacity:.5}
+.mrow .n.uncl:not(.zero){color:var(--warn);font-weight:600}
 /* 一覧：PCは表の形、スマホはカード */
 .filters{display:grid;grid-template-columns:2fr 1fr 1.4fr 1.2fr 1fr;gap:8px;margin-bottom:10px}
-.lhead,.lrow{display:grid;grid-template-columns:120px minmax(170px,1.5fr) 118px minmax(120px,1fr) 86px 104px minmax(140px,1.2fr) 134px;gap:10px;align-items:center;padding:8px 10px}
-.lhead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line)}
-.lrow{border-bottom:1px solid var(--line)}
-.lrow .c-memo,.lrow .c-loc,.lrow .c-shelf{word-break:break-all}
+.lhead,.lrow{display:grid;grid-template-columns:128px minmax(0,1.4fr) 92px minmax(0,1fr) 76px 92px minmax(0,1.2fr) 118px 66px;gap:8px;align-items:center;padding:5px 10px}   /* 1台を1行に（パソコン） */
+.lhead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line);padding-top:7px;padding-bottom:7px}
+.lrow{border-bottom:1px solid var(--line);font-size:14px}
+.lrow .c-model,.lrow .c-memo,.lrow .c-loc,.lrow .c-shelf{word-break:break-all;min-width:0}
 .cl-yes{color:var(--ok);font-weight:600}.cl-no{color:var(--sub)}   /* 清掃の表示 */
-.lrow .c-clean{font-size:13px}
+.lrow .c-clean{font-size:13px;white-space:nowrap}
+.lrow .c-ed{text-align:right}
 .formgrid>label.chk{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--text);cursor:pointer}
 .formgrid>label.chk input{width:18px;height:18px;margin:0}
-.lrow .c-upd{font-size:12px;color:var(--sub)}
+.lrow .c-upd{font-size:12px;color:var(--sub);white-space:nowrap}
 .more{text-align:center;padding:12px}
+/* 並べ替え：見出しを押す（パソコン）・「並び順」の欄（スマホ） */
+.sorth{border:none;background:none;padding:0;margin:0;border-radius:4px;color:inherit;font:inherit;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;text-align:left}
+.sorth:hover{background:none;color:var(--accent)}
+.sorth.on{color:var(--accent)}
+.sorth i{font-style:normal;font-size:10px;min-width:9px}
+.sortbar{display:none;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.sortbar select{flex:1;min-width:0}
+.sortbar button{white-space:nowrap}
+.stick{position:sticky;top:0;z-index:3;background:var(--card)}   /* 下に動かしても、選択の帯と見出しを上に残す */
+.fline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.printonly{display:none}
+@media (hover:hover){ .lrow:hover{background:var(--gray-bg)} .mrow .n:not(.zero):hover{background:var(--accent-bg);color:var(--accent)} }
+/* 編集画面の「この機器の履歴」 */
+.hist{margin-top:10px;font-size:13px}
+.hist summary{cursor:pointer;color:var(--sub);padding:4px 0}
+.hist .hbox{max-height:220px;overflow-y:auto}
+.hist .hrow{padding:4px 0;border-bottom:1px solid var(--line);word-break:break-all}
+.hist .hrow .g-t{color:var(--sub);font-size:12px;margin-right:6px}
 /* ---------- スマホの候補シート（画面の下から出る大きな一覧） ---------- */
 dialog.sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:85vh;padding:0;border:none;border-radius:16px 16px 0 0;background:var(--card);color:var(--text);display:flex;flex-direction:column;box-shadow:0 -6px 24px rgba(0,0,0,.25)}
 dialog.sheet:not([open]){display:none}
@@ -94,9 +119,9 @@ dialog.sheet::backdrop{background:rgba(0,0,0,.45)}
 .sheet-none{padding:18px 8px;color:var(--sub);font-size:14px;text-align:center}
 html.touchui dialog input[list]{min-height:44px;cursor:pointer}
 /* 履歴：PCは表の形、スマホはカード */
-.filters.logf{grid-template-columns:1fr}   /* 狭い画面の .filters（2列）より優先 */
+.filters.logf{grid-template-columns:minmax(0,1fr) 200px 130px}   /* 検索・操作の種類・並び順 */
 .ghead,.grow{display:grid;grid-template-columns:132px 110px 120px 1fr;gap:10px;align-items:start;padding:7px 10px}
-.ghead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line)}
+.ghead{font-size:12px;color:var(--sub);font-weight:600;border-bottom:2px solid var(--line);position:sticky;top:0;z-index:2;background:var(--card)}
 .grow{border-bottom:1px solid var(--line);font-size:14px}
 .grow .g-t{font-size:12px;color:var(--sub)}
 .grow .g-note{word-break:break-all}
@@ -110,10 +135,11 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .foot{margin:18px 0;text-align:center}
 /* 編集・出庫・入庫 */
 .selbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--accent-bg);border-radius:8px;padding:6px 10px;margin-bottom:8px}
-.selbox{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.selbox{display:inline-flex;align-items:center;gap:6px;cursor:pointer;user-select:none;-webkit-user-select:none}
 .selbox input{width:18px;height:18px;margin:0}
 .lrow.sel{background:var(--accent-bg)}
-.c-upd button{margin-left:6px}
+html.touchui .selbox input{width:22px;height:22px}
+html.touchui .lrow .c-ed button,html.touchui .fline .sm{min-height:34px;padding:4px 12px;font-size:13px}
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .formgrid>label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--sub)}
 .formgrid .full{grid-column:1/-1}
@@ -123,15 +149,20 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 .banner.ok{background:var(--ok-bg);color:var(--ok)}
 @media(max-width:560px){ .formgrid{grid-template-columns:1fr} }
 /* ---------- スマホ（狭い画面） ---------- */
-@media(max-width:820px){
+@media screen and (max-width:820px){
   .wrap{padding:10px}
-  .stats{grid-template-columns:repeat(3,1fr);gap:8px}
-  .stat{padding:8px 10px}
-  .stat b{font-size:20px}
+  .stats{grid-template-columns:repeat(3,1fr);gap:6px}
+  .stat{padding:6px 9px}
+  .stat b{font-size:19px}
   .stat span{font-size:11px;line-height:1.3;display:block}
   input[type=text],input[type=search],input[type=password],select{font-size:16px}
   .filters{grid-template-columns:1fr 1fr}
   .filters #fq{grid-column:1/-1}
+  .filters .sortbar{grid-column:1/-1}
+  .filters.logf{grid-template-columns:1fr 1fr}
+  .filters.logf #lq{grid-column:1/-1}
+  .sortbar{display:flex}
+  .sortbar.msort{margin:2px 0 6px}
   .mhead,.lhead{display:none}
   .mrow{display:flex;flex-wrap:wrap;gap:6px 6px;padding:10px 4px}
   .mrow .name{flex:1 1 100%}
@@ -140,18 +171,52 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
   .mrow .n::before{content:attr(data-l)" ";font-size:12px;color:var(--sub);font-weight:400;opacity:1}
   .mrow .n{background:var(--gray-bg);border-radius:999px;padding:1px 10px;font-size:13px}
   .mrow .bar{flex:1 1 100%}
-  .lrow{grid-template-columns:1fr auto;grid-template-areas:"tag st" "model model" "loc loc" "shelf shelf" "clean clean" "memo memo" "upd upd";gap:2px 8px;padding:10px 4px}
-  .lrow .c-tag{grid-area:tag}.lrow .c-st{grid-area:st;text-align:right}.lrow .c-model{grid-area:model;font-weight:600}
-  .lrow .c-loc{grid-area:loc;font-size:13px}.lrow .c-shelf{grid-area:shelf;font-size:13px}.lrow .c-clean{grid-area:clean}.lrow .c-memo{grid-area:memo;font-size:13px;color:var(--sub)}.lrow .c-upd{grid-area:upd}
-  .lrow .c-loc:empty,.lrow .c-shelf:empty,.lrow .c-memo:empty{display:none}
-  .lrow .c-loc::before{content:"場所／使用者：";color:var(--sub)}
-  .lrow .c-shelf::before{content:"棚番：";color:var(--sub)}
-  .lrow .c-clean::before{content:"清掃：";color:var(--sub)}
-  .lrow .c-memo::before{content:"メモ："}
+  .stick{position:static}
+  .stick.has-sel{position:sticky}   /* 選んでいる間だけ、選択の帯を上に残す */
+  .selbar{gap:6px;padding:6px 8px}
+  .selbar .sb-help,.selbar .sb-long{display:none}
+  .selbar button{padding:5px 9px;font-size:13px}
+  /* 一覧のカード：1行目＝タグ・状態・編集、2行目＝機種・更新日時、3行目＝場所・棚番・清掃、4行目＝メモ */
+  .lrow{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;padding:9px 4px}
+  .lrow::after{content:"";order:6;flex:1 1 100%;height:0}
+  .lrow .c-tag{order:1;flex:1 1 auto}
+  .lrow .c-st{order:2}
+  .lrow .c-ed{order:3}
+  .lrow .c-ed button{padding:3px 10px}
+  .lrow .c-model{order:4;flex:1 1 55%;font-weight:600}
+  .lrow .c-upd{order:5;margin-left:auto}
+  .lrow .c-loc{order:7}.lrow .c-shelf{order:8}.lrow .c-clean{order:9}
+  .lrow .c-memo{order:10;flex:1 1 100%}
+  .lrow .c-loc,.lrow .c-shelf,.lrow .c-memo{font-size:13px}
+  .lrow .c-loc:empty,.lrow .c-shelf:empty,.lrow .c-memo:empty,.lrow .c-ed:empty{display:none}
+  .lrow .c-loc::before{content:"場所／使用者 ";color:var(--sub)}
+  .lrow .c-shelf::before{content:"棚番 ";color:var(--sub)}
+  .lrow .c-clean::before{content:"清掃 ";color:var(--sub)}
+  .lrow .c-memo::before{content:"メモ ";color:var(--sub)}
   .tabs button{flex:1}
   .ghead{display:none}
   .grow{grid-template-columns:auto 1fr;grid-template-areas:"t act" "tag tag" "note note";gap:2px 8px;padding:9px 4px}
   .grow .g-t{grid-area:t}.grow .g-act{grid-area:act;font-weight:600}.grow .g-tag{grid-area:tag}.grow .g-note{grid-area:note;font-size:13px;color:var(--sub)}
+}
+/* ---------- 印刷（今のタブを、全件・ボタンなしで。暗い画面の設定でも白い紙に黒い文字） ---------- */
+@media print{
+  :root{--bg:#fff;--card:#fff;--text:#000;--sub:#555;--line:#ccc;--accent:#1f6feb;--accent-bg:#e8f0fe;--ok:#1a7f4b;--ok-bg:#e3f5ea;--warn:#9a6700;--warn-bg:#fff4d6;--ng:#b42318;--ng-bg:#fde8e6;--gray:#6b7280;--gray-bg:#eceff3;--c-stock:#2da44e;--c-loan:#1f6feb;--c-repair:#d4a017;--c-unk:#8250df;--c-broken:#d1242f;--c-scrap:#9ca3af}
+  @page{size:A4 landscape;margin:10mm}
+  body{background:#fff;font-size:11px}
+  .wrap{max-width:none;padding:0}
+  .top,#banner,#updBar,.tabs,.filters,.fline,#lcount,#selbar,.more,.foot,.c-ed,.selbox input,.sortbar,#setup{display:none!important}
+  .printonly{display:block;margin:0 0 8px;font-size:12px}
+  .stick,.ghead{position:static}
+  .card{border:none;padding:0;margin:0}
+  .stats{grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:8px}
+  .stat{padding:3px 6px;border-color:#ccc}.stat b{font-size:15px}.stat span{font-size:9px}
+  .lhead,.lrow{grid-template-columns:96px minmax(0,1.4fr) 76px minmax(0,1fr) 62px 70px minmax(0,1.2fr) 104px;gap:6px;padding:1px 4px}
+  .lrow{font-size:11px;line-height:1.35}
+  .lrow .badge{line-height:1.5}
+  .mrow,.grow{padding-top:3px;padding-bottom:3px}
+  .lrow.sel{background:none}
+  .lrow,.mrow,.grow{break-inside:avoid}
+  .badge,.bar i{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
 </head>
@@ -176,9 +241,10 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 
   <div id="main" hidden>
     <div id="banner"></div>
+    <div class="printonly" id="printHead"></div>
     <div class="top" style="margin-bottom:10px">
       <button id="bRefresh">↻ 最新に更新</button>
-      <button id="bCsv">CSVで保存</button>
+      <button id="bCsv">CSVで保存</button><button id="bPrint" title="今のタブの内容を、全件印刷します">🖨 印刷</button>
       <span class="sp"></span>
       <button id="bShare" class="sm">🔗 共有リンク</button>
       <button id="bCfg" class="sm">接続設定</button>
@@ -191,13 +257,14 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
         <div class="filters">
           <input type="search" id="fq" placeholder="サービスタグ・機種・場所・棚番・メモで検索">
           <select id="fst"></select><select id="fmodel"></select><select id="floc"></select><select id="fclean"><option value="">清掃：すべて</option><option value="済">清掃済み</option><option value="未">未清掃</option></select>
+          <div class="sortbar" id="lsortbar"><span>並び順</span><select id="fsort" aria-label="一覧の並び順"></select><button type="button" id="fsortDir" title="押すと逆順"></button></div>
         </div>
-        <div id="selbar" class="selbar" hidden></div>
-        <div class="muted" id="fcount" style="margin-bottom:4px"></div>
+        <div class="fline"><span class="muted" id="fcount"></span><button type="button" class="sm" id="bClear" hidden>✕ 条件をクリア</button></div>
+        <div class="stick" id="lstick"><div id="selbar" class="selbar" hidden></div><div class="lhead" id="lhead"></div></div>
         <div id="listbox"></div>
       </div>
       <div id="tab-log" hidden>
-        <div class="filters logf"><input type="search" id="lq" placeholder="サービスタグ・操作・内容・名前で検索"></div>
+        <div class="filters logf"><input type="search" id="lq" placeholder="サービスタグ・操作・内容・名前で検索"><select id="lact" aria-label="操作の種類"></select><select id="lord" aria-label="履歴の並び順"><option value="new">新しい順</option><option value="old">古い順</option></select></div>
         <div class="muted" id="lcount" style="margin-bottom:4px"></div>
         <div id="logbox"></div>
       </div>
@@ -229,6 +296,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
     <label class="full chk"><input type="checkbox" id="eClean">清掃済み<span class="muted" id="eCleanAt"></span></label>
     <label class="full">あなたの名前（履歴に残ります・任意）<input type="text" id="eWho" autocomplete="off" placeholder="例：8F 田中"></label>
   </div>
+  <details class="hist" id="eHist"><summary id="eHistSum">この機器の履歴</summary><div class="hbox" id="eHistBox"></div></details>
   <div class="muted" id="eMsg" style="margin-top:6px"></div>
   <div class="dlgbtns"><button id="eCancel">キャンセル</button><button class="primary" id="eSave">保存</button></div>
 </dialog>
@@ -264,7 +332,7 @@ dialog::backdrop{background:rgba(0,0,0,.4)}
 /* 閲覧用ページ。データはページに入れず、スプレッドシート（Apps Script）から読み込む。
    合言葉は使わない。Apps Script のURLを知っている人が、閲覧・編集・出庫・入庫できる（変えた項目だけを送る）。スプレッドシート側のコードは版7が前提 */
 const MIN_VER=7;
-const BUILD="20261128-140728";
+const BUILD="20261128-220901";
 const STATUS=["在庫","貸出中","修理中","動作未確認","故障","廃棄"];
 const SCOL={"在庫":"var(--c-stock)","貸出中":"var(--c-loan)","修理中":"var(--c-repair)","動作未確認":"var(--c-unk)","故障":"var(--c-broken)","廃棄":"var(--c-scrap)"};
 const URL_RE=/^https:\/\/script\.google\.com\/(a\/macros\/[^/]+\/|macros\/)s\/[A-Za-z0-9_-]+\/exec$/;
@@ -355,7 +423,26 @@ if(TOUCH){
 let CFG=Object.assign({url:""},lsGet(CFG_KEY)||{}); delete CFG.key;   // 以前の版の設定に残った合言葉は使わない
 let DATA=lsGet(CACHE_KEY);
 if(DATA&&DATA.clv!==1) DATA.fp="";   // 前の版で保存した台帳（清掃の記録なし）：次は丸ごと受け取り直す                    // {items,minStock,savedAt,fetchedAt}
-const view={tab:"models",q:"",st:"",model:"",loc:"",cl:"",limit:200,lq:"",llimit:200,err:"",loading:false};
+const LIMIT=500;   // 一覧に最初に出す件数（「さらに表示」で増やす）
+const NONE="__none__";   // 絞り込みの「（機種未設定）」「（場所なし）」
+const COLL=new Intl.Collator("ja",{numeric:true,sensitivity:"base"});   // 並べ替え（棚番の A-2 と A-10 などは、数の順）
+const LSORT={model:"機種",tag:"サービスタグ",st:"状態",loc:"場所／使用者",shelf:"棚番",clean:"清掃",memo:"メモ",upd:"更新日時"};   // 一覧の並び順
+const MSORT={name:"機種名",held:"保有","在庫":"在庫",uncl:"うち未清掃","貸出中":"貸出中","修理中":"修理中","動作未確認":"動作未確認","故障":"故障","廃棄":"廃棄"};   // 機種別の並び順
+const view={tab:"models",q:"",st:"",model:"",loc:"",cl:"",limit:LIMIT,lq:"",lact:"",lord:"new",llimit:200,err:"",qerr:"",loading:false,quiet:false,lastTry:0,printing:false,
+  sort:{k:"model",d:1},msort:{k:"name",d:1},shown:[]};
+let lastAct=Date.now(), autoPaused=false;   // 自動更新：最後に操作した時刻・一時停止中か
+/* 表示の条件（タブ・並び順・絞り込み）を、この端末に覚えておく */
+const UI_KEY="pc_inventory_view_ui_v1";
+(function loadUI(){
+  const u=lsGet(UI_KEY); if(!u||typeof u!=="object") return;
+  const t=(v)=>typeof v==="string"?v.slice(0,200):"";
+  if(["models","list","log"].includes(u.tab)) view.tab=u.tab;
+  if(u.sort&&LSORT[u.sort.k]) view.sort={k:u.sort.k,d:u.sort.d===-1?-1:1};
+  if(u.msort&&MSORT[u.msort.k]) view.msort={k:u.msort.k,d:u.msort.d===-1?-1:1};
+  view.q=t(u.q); view.st=(u.st==="!廃棄"||STATUS.includes(u.st))?u.st:""; view.model=t(u.model); view.loc=t(u.loc); view.cl=(u.cl==="済"||u.cl==="未")?u.cl:"";
+  view.lq=t(u.lq); view.lact=t(u.lact); view.lord=u.lord==="old"?"old":"new";
+})();
+function saveUI(){ lsSet(UI_KEY,{tab:view.tab,sort:view.sort,msort:view.msort,q:view.q,st:view.st,model:view.model,loc:view.loc,cl:view.cl,lq:view.lq,lact:view.lact,lord:view.lord}); }
 
 /* ---------- 通信 ---------- */
 async function post(url,action,extra){
@@ -391,24 +478,34 @@ function buildData(j){
     log:Array.isArray(j.log)?j.log.slice(0,500).map(l=>({t:String(l.t||""),tag:String(l.tag||""),act:String(l.act||""),note:String(l.note||"")})):null};
 }
 const canEdit=()=>!!(DATA&&(DATA.role==="owner"||DATA.role==="editor")&&(DATA.ver||1)>=MIN_VER);
-async function refresh(){
-  if(!CFG.url||view.loading) return;
-  view.loading=true; renderBanner();
+/* 最新の読み込み。quiet＝自動更新（上の帯を出さず、変化がなければ描き直さない） */
+let gen=0;   // 保存・接続で台帳を受け取るたびに増やす（それより前に出した読み込みの応答は、古いかもしれないので使わない）
+async function refresh(quiet){
+  if(!CFG.url) return;
+  if(view.loading){ if(!quiet&&view.quiet){ view.quiet=false; renderBanner(); } return; }   // 自動更新の途中で「最新に更新」を押した：帯を出して、その結果を待つ
+  view.loading=true; view.quiet=!!quiet; view.lastTry=Date.now(); const g0=gen;
+  if(quiet) renderMeta(); else renderBanner();
+  let redraw=false, err="";
   try{
     const j=await api("pull",null,DATA&&DATA.fp?{since:DATA.fp}:null);   // 版6：前回の「指紋」を送り、変化がなければ台帳を受け取らない
-    if(!j.ok){ view.err=errText(j); }
-    else if(j.unchanged&&DATA){ DATA.fetchedAt=new Date().toISOString(); DATA.savedAt=String(j.savedAt||DATA.savedAt); DATA.role=String(j.role||DATA.role); DATA.ver=Number(j.ver)||DATA.ver; lsSet(CACHE_KEY,DATA); view.err=""; }
-    else{
-      DATA=buildData(j); lsSet(CACHE_KEY,DATA); view.err="";
+    if(gen!==g0){ /* 読み込みの間に保存した：保存の応答のほうが新しい */ }
+    else if(!j.ok){ err=errText(j); }
+    else if(j.unchanged&&DATA){
+      const r0=DATA.role, v0=DATA.ver;
+      DATA.fetchedAt=new Date().toISOString(); DATA.savedAt=String(j.savedAt||DATA.savedAt); DATA.role=String(j.role||DATA.role); DATA.ver=Number(j.ver)||DATA.ver; lsSet(CACHE_KEY,DATA);
+      if(DATA.role!==r0||DATA.ver!==v0) redraw=true;
     }
-  }catch(e){ view.err=netErr(e); }
-  view.loading=false; renderAll();
+    else{ DATA=buildData(j); lsSet(CACHE_KEY,DATA); redraw=true; }
+  }catch(e){ err=netErr(e); }
+  const q=view.quiet; view.loading=false; view.quiet=false;
+  if(q){ view.qerr=err; if(!err) view.err=""; } else { view.err=err; view.qerr=""; }
+  if(redraw||!q) renderAll(); else { renderBanner(); renderMeta(); }
 }
 
 /* ---------- 描画 ---------- */
 function renderBanner(){
   const b=$("banner");
-  if(view.loading) b.innerHTML=`<div class="banner" style="background:var(--accent-bg);color:var(--accent)">最新のデータを読み込んでいます…</div>`;
+  if(view.loading&&!view.quiet) b.innerHTML=`<div class="banner" style="background:var(--accent-bg);color:var(--accent)">最新のデータを読み込んでいます…</div>`;
   else if(view.ok) b.innerHTML=`<div class="banner ok">${esc(view.ok)}</div>`;
   else if(view.err) b.innerHTML=`<div class="banner err">最新を取得できませんでした：${esc(view.err)}${DATA?`<br>保存してある ${esc(fmt(DATA.fetchedAt))} 時点のデータを表示しています。`:""}</div>`;
   else if(DATA&&(DATA.ver||1)<MIN_VER) b.innerHTML=`<div class="banner">スプレッドシート側のコードが古いため（版${DATA.ver||1}）、今は読み取りだけです。管理者が Apps Script を最新のコード（版7）に更新すると、編集できるようになります。</div>`;
@@ -417,68 +514,133 @@ function renderBanner(){
 function renderRole(){
   const ed=canEdit();
   $("modeLabel").textContent=ed?"閲覧・編集用":"閲覧用（読み取り専用）";
-  $("foot").textContent=ed?"このページでは、編集と出庫・入庫ができます（新規登録は、スマホの在庫管理アプリで行います。機器の削除・設定の変更は、管理者のアプリで行います）。":"このページは閲覧専用です。登録・編集は、在庫管理アプリで行います。";
+  $("foot").textContent=(ed?"このページでは、編集と出庫・入庫ができます（新規登録は、スマホの在庫管理アプリで行います。機器の削除・設定の変更は、管理者のアプリで行います）。":"このページは閲覧専用です。登録・編集は、在庫管理アプリで行います。")+"　開いている間は、3分ごとに自動で最新の内容にします（1時間操作がないと止まり、操作すると再開します）。";
 }
 function renderAll(){
   const configured=!!CFG.url;
   $("setup").hidden=configured; $("main").hidden=!configured;
   if(!configured){ $("meta").textContent=""; return; }
-  renderBanner();
-  $("meta").textContent=DATA?`最終保存 ${fmt(DATA.savedAt)||"—"} ／ 取得 ${fmt(DATA.fetchedAt)}`:"";
-  if(!DATA){ $("stats").innerHTML=""; $("tab-models").innerHTML=`<div class="empty">${view.loading?"読み込み中…":"データがありません。「最新に更新」を押してください。"}</div>`; $("listbox").innerHTML=""; $("logbox").innerHTML=""; return; }
-  renderRole(); renderStats(); renderModels(); renderFilters(); renderList(); renderLog(); fillLists();
+  renderBanner(); renderMeta();
+  if(!DATA){ $("stats").innerHTML=""; $("tab-models").innerHTML=`<div class="empty">${view.loading?"読み込み中…":"データがありません。「最新に更新」を押してください。"}</div>`; $("listbox").innerHTML=""; $("lhead").innerHTML=""; $("selbar").hidden=true; $("logbox").innerHTML=""; return; }
+  renderRole(); renderFilters(); renderStats(); renderModels(); renderList(); renderLog(); fillLists();
 }
-function renderStats(){
-  const it=DATA.items, n=(s)=>it.filter(i=>i.status===s).length;
-  const held=it.filter(i=>i.status!=="廃棄").length, models=new Set(it.filter(i=>i.status!=="廃棄").map(i=>i.model)).size;
-  $("stats").innerHTML=[[held,"保有（廃棄除く）"],[n("在庫"),"在庫"],[n("貸出中"),"貸出中"],[n("修理中"),"修理中"],[n("動作未確認"),"動作未確認"],[n("故障"),"故障"],[n("廃棄"),"廃棄"],[models,"機種数"]]
-    .map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+function renderMeta(){   // 上の右：いつの内容か・自動更新の様子
+  const m=$("meta"); if(!CFG.url||!DATA){ m.textContent=""; return; }
+  let h=`最終保存 ${esc(fmt(DATA.savedAt)||"—")} ／ 取得 ${esc(fmt(DATA.fetchedAt))}`;
+  if(view.loading&&view.quiet) h+="（自動更新中…）";
+  else if(view.qerr) h+=` <span class="qerr" title="${esc(view.qerr)}">⚠ 自動更新できませんでした</span>`;
+  else if(autoPaused) h+="（自動更新は一時停止中・操作すると再開）";
+  m.innerHTML=h;
+}
+function renderStats(){   // 上の数字の札。押すと、その機器の一覧へ
+  const c={}; STATUS.forEach(x=>c[x]=0); let uncl=0; const models=new Set();
+  DATA.items.forEach(i=>{ c[i.status]++; if(i.status!=="廃棄") models.add(i.model); if(i.status==="在庫"&&!i.cleaned) uncl++; });
+  const tiles=[["held",DATA.items.length-c["廃棄"],"保有（廃棄除く）"],["在庫",c["在庫"],"在庫"],["uncl",uncl,"在庫のうち未清掃"]]
+    .concat(["貸出中","修理中","動作未確認","故障","廃棄"].map(x=>[x,c[x],x]),[["models",models.size,"機種数"]]);
+  const cur=statKey();
+  $("stats").innerHTML=tiles.map(([k,v,l])=>`<button type="button" class="stat${k===cur?" on":""}${k==="uncl"&&v?" warn":""}" data-go="${esc(k)}" title="${k==="models"?"機種別の表を表示します":"押すと、この機器の一覧を表示します"}"><b>${v}</b><span>${l}</span></button>`).join("");
+}
+function statKey(){   // 今の一覧の条件と同じ札（枠を付ける）
+  if(view.tab!=="list"||view.q||view.model||view.loc) return "";
+  if(view.st==="!廃棄"&&!view.cl) return "held";
+  if(view.st==="在庫"&&view.cl==="未") return "uncl";
+  return view.st&&view.st!=="!廃棄"&&!view.cl?view.st:"";
+}
+function markStats(){ const k=statKey(); document.querySelectorAll("#stats .stat").forEach(b=>b.classList.toggle("on",!!k&&b.dataset.go===k)); }
+function dirText(k,d,models){   // 並び順の向きの表示
+  if(models) return k==="name"?(d>0?"▲ 昇順":"▼ 降順"):(d<0?"▼ 多い順":"▲ 少ない順");
+  if(k==="upd") return d<0?"▼ 新しい順":"▲ 古い順";
+  if(k==="clean") return d>0?"▲ 未清掃が先":"▼ 清掃済みが先";
+  return d>0?"▲ 昇順":"▼ 降順";
 }
 function renderModels(){
-  const by={}; DATA.items.forEach(i=>{ (by[i.model||"（機種未設定）"]=by[i.model||"（機種未設定）"]||[]).push(i); });
-  const names=Object.keys(by).sort((a,b)=>a.localeCompare(b));
+  const by={}; DATA.items.forEach(i=>{ const m=i.model||"（機種未設定）"; (by[m]=by[m]||[]).push(i); });
+  const names=Object.keys(by);
   if(!names.length){ $("tab-models").innerHTML=`<div class="empty">登録されている機器がありません。</div>`; return; }
-  const head=`<div class="mhead"><span>機種（タップで一覧へ）</span><span>保有</span>${STATUS.map(s=>`<span>${s==="動作未確認"?"未確認":s}</span>`).join("")}<span>内訳</span></div>`;
-  const rows=names.map(m=>{
-    const list=by[m], c={}; STATUS.forEach(s=>c[s]=list.filter(i=>i.status===s).length);
-    const held=list.length-c["廃棄"], min=(DATA.minStock&&DATA.minStock[m])||0, low=min>0&&c["在庫"]<min;
-    const bar=held?STATUS.filter(s=>s!=="廃棄").map(s=>`<i style="width:${c[s]/held*100}%;background:${SCOL[s]}" title="${s} ${c[s]}"></i>`).join(""):"";
-    return `<div class="mrow" data-model="${esc(m)}"><span class="name">${esc(m)} ${low?`<span class="badge b-low">在庫不足（最低${min}）</span>`:""}</span>
-      <span class="n" data-l="保有">${held}</span>${STATUS.map(s=>`<span class="n${c[s]?"":" zero"}" data-l="${s}">${c[s]}</span>`).join("")}<div class="bar">${bar}</div></div>`;
+  const rows=names.map(m=>{ const c={}; STATUS.forEach(x=>c[x]=0); let uncl=0; by[m].forEach(i=>{ c[i.status]++; if(i.status==="在庫"&&!i.cleaned) uncl++; }); return {m,c,uncl,held:by[m].length-c["廃棄"]}; });
+  const {k,d}=view.msort, num=(r)=>k==="held"?r.held:k==="uncl"?r.uncl:r.c[k];
+  rows.sort((a,b)=>(k==="name"?COLL.compare(a.m,b.m):num(a)-num(b))*d||COLL.compare(a.m,b.m));
+  const OTH=["貸出中","修理中","動作未確認","故障","廃棄"];
+  const hb=(key,label,n)=>`<span${n?' class="h-n"':""}><button type="button" class="sorth${k===key?" on":""}" data-msort="${esc(key)}" title="押すと並べ替え（もう一度押すと逆順）">${label}<i>${k===key?(d>0?"▲":"▼"):""}</i></button></span>`;
+  const sortbar=`<div class="sortbar msort"><span>並び順</span><select data-msortsel aria-label="機種別の並び順">${Object.entries(MSORT).map(([key,l])=>`<option value="${esc(key)}"${key===k?" selected":""}>${l}</option>`).join("")}</select><button type="button" data-msortdir title="押すと逆順">${dirText(k,d,true)}</button></div>`;
+  const head=`<div class="mhead">${hb("name","機種（押すと一覧へ）")}${hb("held","保有",1)}${hb("在庫","在庫",1)}${hb("uncl","うち未清掃",1)}${OTH.map(x=>hb(x,x==="動作未確認"?"未確認":x,1)).join("")}<span>内訳</span></div>`;
+  const body=rows.map(r=>{
+    const min=(DATA.minStock&&DATA.minStock[r.m])||0, low=min>0&&r.c["在庫"]<min;
+    const bar=r.held?STATUS.filter(x=>x!=="廃棄").map(x=>`<i style="width:${r.c[x]/r.held*100}%;background:${SCOL[x]}" title="${x} ${r.c[x]}"></i>`).join(""):"";
+    const cell=(f,v,l,cls)=>`<span class="n${v?"":" zero"}${cls||""}" data-f="${esc(f)}" data-l="${l}"${v?` title="${esc(r.m)}の「${l}」を一覧で表示"`:""}>${v}</span>`;   // 数字を押すと、その機種・状態の一覧へ
+    return `<div class="mrow" data-model="${esc(r.m)}"><span class="name">${esc(r.m)} ${low?`<span class="badge b-low">在庫不足（最低${min}）</span>`:""}</span>`
+      +cell("held",r.held,"保有")+cell("在庫",r.c["在庫"],"在庫")+cell("uncl",r.uncl,"うち未清掃"," uncl")+OTH.map(x=>cell(x,r.c[x],x)).join("")+`<div class="bar">${bar}</div></div>`;
   }).join("");
-  $("tab-models").innerHTML=head+rows;
+  $("tab-models").innerHTML=sortbar+head+body;
 }
-function distinct(f){ return [...new Set(DATA.items.map(f).filter(Boolean))].sort((a,b)=>a.localeCompare(b)); }
+function distinct(f){ return [...new Set(DATA.items.map(f).filter(Boolean))].sort((a,b)=>COLL.compare(a,b)); }
+const optCache={};
+function setOpts(id,html){ if(optCache[id]!==html){ $(id).innerHTML=html; optCache[id]=html; } }   // 中身が変わったときだけ作り直す（自動更新で、開いている選択欄が閉じないように）
 function renderFilters(){
-  const opt=(label,vals,cur)=>`<option value="">${label}</option>`+vals.map(v=>`<option${v===cur?" selected":""}>${esc(v)}</option>`).join("");
-  if($("fst").dataset.built!==String(DATA.fetchedAt)){
-    $("fst").innerHTML=opt("全状態",STATUS,view.st); $("fmodel").innerHTML=opt("全機種",distinct(i=>i.model),view.model); $("floc").innerHTML=opt("全場所／使用者",distinct(i=>i.loc),view.loc);
-    $("fst").dataset.built=String(DATA.fetchedAt);
-  }
-  $("fq").value=view.q; $("fst").value=view.st; $("fmodel").value=view.model; $("floc").value=view.loc; $("fclean").value=view.cl||"";
+  const opt=(label,pairs)=>`<option value="">${label}</option>`+pairs.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  const models=distinct(i=>i.model), locs=distinct(i=>i.loc), noM=DATA.items.some(i=>!i.model), noL=DATA.items.some(i=>!i.loc);
+  setOpts("fst",opt("全状態",[["!廃棄","廃棄以外"]].concat(STATUS.map(x=>[x,x]))));
+  setOpts("fmodel",opt("全機種",models.map(v=>[v,v]).concat(noM?[[NONE,"（機種未設定）"]]:[])));
+  setOpts("floc",opt("全場所／使用者",locs.map(v=>[v,v]).concat(noL?[[NONE,"（場所なし）"]]:[])));
+  const acts=DATA.log?[...new Set(DATA.log.map(l=>l.act).filter(Boolean))].sort((a,b)=>COLL.compare(a,b)):[];
+  setOpts("lact",opt("すべての操作",acts.map(v=>[v,v])));
+  let ch=false;   // 覚えていた条件の値が、今のデータにないときは外す
+  if(view.model&&!(view.model===NONE?noM:models.includes(view.model))){ view.model=""; ch=true; }
+  if(view.loc&&!(view.loc===NONE?noL:locs.includes(view.loc))){ view.loc=""; ch=true; }
+  if(view.lact&&DATA.log&&!acts.includes(view.lact)){ view.lact=""; ch=true; }
+  if(ch) saveUI();
+  if($("fq").value!==view.q) $("fq").value=view.q;
+  $("fst").value=view.st; $("fmodel").value=view.model; $("floc").value=view.loc; $("fclean").value=view.cl;
+  if($("lq").value!==view.lq) $("lq").value=view.lq;
+  $("lact").value=view.lact; $("lord").value=view.lord;
 }
+const skeyMap=new WeakMap();   // 検索用の文字（機器ごとに1回だけ作る）
+function skey(i){ let k=skeyMap.get(i); if(k===undefined){ k=norm(i.tag+" "+i.model+" "+i.loc+" "+i.shelf+" "+i.memo); skeyMap.set(i,k); } return k; }
 function filtered(){
-  const q=norm(view.q.trim());
-  return DATA.items.filter(i=>(!view.st||i.status===view.st)&&(!view.model||i.model===view.model)&&(!view.loc||i.loc===view.loc)&&(!view.cl||(view.cl==="済")===!!i.cleaned)&&(!q||norm(i.tag+" "+i.model+" "+i.loc+" "+i.shelf+" "+i.memo).includes(q)))
-    .sort((a,b)=>a.model.localeCompare(b.model)||a.tag.localeCompare(b.tag));
+  const q=norm(view.q.trim()), eq=(v,f)=>!f||(f===NONE?!v:v===f);
+  return DATA.items.filter(i=>(!view.st||(view.st==="!廃棄"?i.status!=="廃棄":i.status===view.st))&&eq(i.model,view.model)&&eq(i.loc,view.loc)&&(!view.cl||(view.cl==="済")===!!i.cleaned)&&(!q||skey(i).includes(q)));
+}
+const cmpTag=(a,b)=>a<b?-1:a>b?1:0;
+function sortVal(i,k){
+  if(k==="st") return STATUS.indexOf(i.status);
+  if(k==="clean") return i.cleaned?(Date.parse(i.cleaned)||1):0;   // 未清掃 → 日時不明の「済」 → 古い清掃 → 新しい清掃
+  if(k==="upd") return Date.parse(i.updated)||null;
+  return i[k]||null;   // 文字の項目（空は null）
+}
+function sortItems(arr){
+  const {k,d}=view.sort;
+  return arr.map(i=>[sortVal(i,k),i]).sort(([a,x],[b,y])=>{
+    if((a===null)!==(b===null)) return a===null?1:-1;   // 空の項目は、どちらの向きでも最後
+    const c=a===null?0:typeof a==="number"?a-b:k==="tag"?cmpTag(a,b):COLL.compare(a,b);
+    return c*d||COLL.compare(x.model,y.model)||cmpTag(x.tag,y.tag);
+  }).map(p=>p[1]);
 }
 function renderList(){
-  const all=filtered(), shown=all.slice(0,view.limit);
+  const all=sortItems(filtered()), shown=view.printing?all:all.slice(0,view.limit);
+  view.shown=all;
   $("fcount").textContent=`${all.length} 件${all.length>shown.length?`（先頭 ${shown.length} 件を表示）`:""}`;
-  renderSelbar();
-  if(!all.length){ $("listbox").innerHTML=`<div class="empty">該当する機器はありません。</div>`; return; }
-  $("listbox").innerHTML=`<div class="lhead"><span>サービスタグ</span><span>機種</span><span>状態</span><span>場所／使用者</span><span>棚番</span><span>清掃</span><span>メモ</span><span>更新</span></div>`
-    +shown.map(rowHtml).join("")
-    +(all.length>shown.length?`<div class="more"><button id="bMore">さらに ${Math.min(200,all.length-shown.length)} 件を表示</button></div>`:"");
+  const any=!!(view.q||view.st||view.model||view.loc||view.cl); $("bClear").hidden=!any;
+  renderSelbar(); renderLHead(); markStats();
+  if(!all.length){ $("listbox").innerHTML=`<div class="empty">該当する機器はありません。${any?"「✕ 条件をクリア」を押すと、すべて表示します。":""}</div>`; return; }
+  $("listbox").innerHTML=shown.map(rowHtml).join("")
+    +(all.length>shown.length?`<div class="more"><button id="bMore">さらに ${Math.min(LIMIT,all.length-shown.length)} 件を表示</button></div>`:"");
+}
+function renderLHead(){   // 一覧の見出し（押すと並べ替え）と、スマホの「並び順」
+  const {k,d}=view.sort;
+  const hb=(key,label)=>`<span><button type="button" class="sorth${k===key?" on":""}" data-sort="${key}" title="押すと並べ替え（もう一度押すと逆順）">${label}<i>${k===key?(d>0?"▲":"▼"):""}</i></button></span>`;
+  $("lhead").innerHTML=hb("tag","サービスタグ")+hb("model","機種")+hb("st","状態")+hb("loc","場所／使用者")+hb("shelf","棚番")+hb("clean","清掃")+hb("memo","メモ")+hb("upd","更新")+`<span class="c-ed"></span>`;
+  $("fsort").value=k; $("fsortDir").textContent=dirText(k,d);
 }
 
 /* 履歴：だれが・いつ・何をしたか（新しい順。スプレッドシートの「履歴」シートと同じ内容） */
 function renderLog(){
   const box=$("logbox");
   if(!DATA.log){ $("lcount").textContent=""; box.innerHTML=`<div class="empty">履歴は、「↻ 最新に更新」を押すと表示されます。</div>`; return; }
-  const q=norm(view.lq.trim());
-  const all=DATA.log.filter(l=>!q||norm(l.tag+" "+l.act+" "+l.note).includes(q)), shown=all.slice(0,view.llimit);
-  $("lcount").textContent=`${all.length} 件（新しい順。スプレッドシートには最新の500件まで残ります）${all.length>shown.length?`　先頭 ${shown.length} 件を表示`:""}`;
+  const q=norm(view.lq.trim()), old=view.lord==="old";
+  const all=DATA.log.map((l,n)=>[Date.parse(l.t)||0,n,l]).filter(([,,l])=>(!view.lact||l.act===view.lact)&&(!q||norm(l.tag+" "+l.act+" "+l.note).includes(q)))
+    .sort((a,b)=>old?(a[0]-b[0]||b[1]-a[1]):(b[0]-a[0]||a[1]-b[1])).map(p=>p[2]);
+  const shown=view.printing?all:all.slice(0,view.llimit);
+  $("lcount").textContent=`${all.length} 件（${old?"古い順":"新しい順"}。スプレッドシートには最新の500件まで残ります）${all.length>shown.length?`　先頭 ${shown.length} 件を表示`:""}`;
   if(!all.length){ box.innerHTML=`<div class="empty">該当する履歴はありません。</div>`; return; }
   box.innerHTML=`<div class="ghead"><span>日時</span><span>サービスタグ</span><span>操作</span><span>内容</span></div>`
     +shown.map(l=>`<div class="grow"><span class="g-t">${esc(fmt(l.t))}</span><span class="g-tag">${l.tag&&l.tag!=="-"?`<a href="#" class="tag" data-logtag="${esc(l.tag)}" title="一覧でこの機器を表示">${esc(l.tag)}</a>`:"—"}</span><span class="g-act">${esc(l.act)}</span><span class="g-note">${esc(l.note)}</span></div>`).join("")
@@ -487,20 +649,21 @@ function renderLog(){
 
 /* 清掃：清掃した日時（空＝未清掃）。スプレッドシートを手で直した「済」などの文字も、清掃済みとして扱う */
 function cleanWhen(i){ const x=String(i.cleaned||""); return /^\d{4}-\d{2}-\d{2}T/.test(x)&&!isNaN(new Date(x))?fmt(x):""; }
-function cleanCell(i){ const w=cleanWhen(i); return i.cleaned?`<span class="cl-yes">済${w?" "+esc(w):""}</span>`:`<span class="cl-no">未</span>`; }
+function cleanShort(i){ const x=String(i.cleaned||""); if(!/^\d{4}-\d{2}-\d{2}T/.test(x)) return ""; const d=new Date(x); if(isNaN(d)) return ""; return (d.getFullYear()===new Date().getFullYear()?"":d.getFullYear()+"/")+(d.getMonth()+1)+"/"+d.getDate(); }   // 一覧では月/日だけ（今年でなければ年も）
+function cleanCell(i){ const w=cleanWhen(i), t=cleanShort(i); return i.cleaned?`<span class="cl-yes"${w?` title="清掃 ${esc(w)}"`:""}>済${t?" "+esc(t):""}</span>`:`<span class="cl-no">未</span>`; }
 function rowHtml(i){
   const ed=canEdit(), on=sel.has(i.tag);
   const tag=ed?`<label class="selbox"><input type="checkbox" data-sel="${esc(i.tag)}"${on?" checked":""}><span class="tag">${esc(i.tag)}</span></label>`:esc(i.tag);
-  return `<div class="lrow${on?" sel":""}"><span class="c-tag tag">${tag}</span><span class="c-model">${esc(i.model)}</span><span class="c-st">${badge(i.status)}</span><span class="c-loc">${esc(i.loc)}</span><span class="c-shelf">${esc(i.shelf)}</span><span class="c-clean">${cleanCell(i)}</span><span class="c-memo">${esc(i.memo)}</span><span class="c-upd">${esc(fmt(i.updated))}${ed?`<button class="sm" data-edit="${esc(i.tag)}">✏ 編集</button>`:""}</span></div>`;
+  return `<div class="lrow${on?" sel":""}"><span class="c-tag tag">${tag}</span><span class="c-model">${esc(i.model)}</span><span class="c-st">${badge(i.status)}</span><span class="c-loc">${esc(i.loc)}</span><span class="c-shelf">${esc(i.shelf)}</span><span class="c-clean">${cleanCell(i)}</span><span class="c-memo">${esc(i.memo)}</span><span class="c-upd">${esc(fmt(i.updated))}</span><span class="c-ed">${ed?`<button class="sm" data-edit="${esc(i.tag)}">✏ 編集</button>`:""}</span></div>`;
 }
 
 /* ---------- 編集・出庫・入庫 ---------- */
 const sel=new Set();   // 選んだ機器のタグ
 function renderSelbar(){
-  const b=$("selbar"); if(!canEdit()){ b.hidden=true; sel.clear(); return; }
-  [...sel].forEach(t=>{ if(!DATA.items.some(i=>i.tag===t)) sel.delete(t); });
-  b.hidden=false;
-  b.innerHTML=`<b>選択中：${sel.size} 台</b><button class="primary" id="bMove"${sel.size?"":" disabled"}>🚚 出庫・入庫（移動）</button><button id="bClean"${sel.size?"":" disabled"}>🧹 清掃</button><button id="bSelAll">表示中を全部選ぶ</button><button id="bSelClear"${sel.size?"":" disabled"}>選択を解除</button><span class="muted">チェックを入れた機器を、まとめて移動・清掃の記録ができます。1台だけ直すときは「✏ 編集」。</span>`;
+  const b=$("selbar"), st=$("lstick"); if(!canEdit()){ b.hidden=true; sel.clear(); st.classList.remove("has-sel"); return; }
+  const have=new Set(DATA.items.map(i=>i.tag)); [...sel].forEach(t=>{ if(!have.has(t)) sel.delete(t); });
+  b.hidden=false; st.classList.toggle("has-sel",sel.size>0);
+  b.innerHTML=`<b>選択中：${sel.size} 台</b><button class="primary" id="bMove"${sel.size?"":" disabled"}>🚚 出庫・入庫<span class="sb-long">（移動）</span></button><button id="bClean"${sel.size?"":" disabled"}>🧹 清掃</button><button id="bSelAll">表示中を全部選ぶ</button><button id="bSelClear"${sel.size?"":" disabled"}>選択を解除</button><span class="muted sb-help">チェックを入れた機器を、まとめて移動・清掃の記録ができます（Shift キーを押しながらチェックすると、間の機器もまとめて選べます）。1台だけ直すときは「✏ 編集」。</span>`;
 }
 function fillLists(){
   const L=DATA.lists||{}, uni=(a,b)=>[...new Set([...(a||[]),...b].filter(Boolean))].sort((x,y)=>x.localeCompare(y));
@@ -513,27 +676,36 @@ function saveName(v){ CFG.name=String(v||"").trim().slice(0,30); lsSet(CFG_KEY,C
 async function sendSync(patches,logs){
   const j=await api("sync",null,{data:{patches,log:logs}});
   if(!j.ok) return {err:errText(j)};
-  DATA=buildData(j); lsSet(CACHE_KEY,DATA); view.err="";
+  DATA=buildData(j); lsSet(CACHE_KEY,DATA); view.err=""; gen++;
   return {j};
 }
-let editingTag="";
+let editingTag="", editSnap=null;   // 編集画面を開いたときの内容。保存では、これと比べて変えた項目だけを送る（開いている間に、ほかの人が変えた項目を元に戻さないため）
 function openEdit(tag){
   const it=DATA.items.find(i=>i.tag===tag); if(!it) return;
-  editingTag=tag; $("eTag").textContent=tag;
+  editingTag=tag; editSnap=Object.assign({},it); $("eTag").textContent=tag;
   $("eModel").value=it.model; $("eStatus").innerHTML=STATUS.map(s=>`<option${s===it.status?" selected":""}>${s}</option>`).join("");
   $("eLoc").value=it.loc; $("eShelf").value=it.shelf; $("eMemo").value=it.memo; $("eWho").value=CFG.name||""; $("eMsg").textContent="";
   $("eClean").checked=!!it.cleaned; $("eCleanAt").textContent=it.cleaned?`（${cleanWhen(it)||"日時不明"}）`:"";
-  openDlg($("editDlg"));
+  renderHist(tag); openDlg($("editDlg"));
+}
+function renderHist(tag){   // 編集画面の「この機器の履歴」（最初は閉じておく）
+  $("eHist").open=false;
+  if(!DATA.log){ $("eHistSum").textContent="この機器の履歴（「↻ 最新に更新」で読み込みます）"; $("eHistBox").innerHTML=""; return; }
+  const hs=DATA.log.filter(l=>l.tag===tag).sort((a,b)=>(Date.parse(b.t)||0)-(Date.parse(a.t)||0));
+  $("eHistSum").textContent=`この機器の履歴（${hs.length} 件）`;
+  $("eHistBox").innerHTML=hs.length
+    ?hs.slice(0,50).map(l=>`<div class="hrow"><span class="g-t">${esc(fmt(l.t))}</span><b>${esc(l.act)}</b>　${esc(l.note)}</div>`).join("")+(hs.length>50?`<div class="muted">ほか ${hs.length-50} 件は「履歴」タブで見られます。</div>`:"")
+    :`<div class="muted">この機器の履歴はありません（スプレッドシートには、全体で最新の500件まで残ります）。</div>`;
 }
 $("eCancel").addEventListener("click",()=>$("editDlg").close());
 $("eSave").addEventListener("click",async()=>{
-  const it=DATA.items.find(i=>i.tag===editingTag); if(!it) return;
+  const it=DATA.items.find(i=>i.tag===editingTag), s=editSnap; if(!it||!s){ $("eMsg").textContent="この機器は、台帳から削除されています。"; return; }
   const v={model:$("eModel").value.trim(),status:$("eStatus").value,loc:$("eLoc").value.trim(),shelf:$("eShelf").value.trim(),memo:$("eMemo").value.trim()};
   if(!v.model){ $("eMsg").textContent="機種は空にできません。"; return; }
   const fields={}, notes=[], name=saveName($("eWho").value);
   const label={model:"機種",status:"状態",loc:"場所",shelf:"棚番",memo:"メモ"};
-  Object.keys(v).forEach(k=>{ if(v[k]!==(it[k]||"")){ fields[k]=v[k]; notes.push(k==="memo"?"メモ変更":`${label[k]} ${it[k]||"なし"} → ${v[k]||"なし"}`); } });
-  const cl=$("eClean").checked; if(cl!==!!it.cleaned){ fields.cleaned=cl?new Date().toISOString():""; notes.push(cl?"清掃 未→済":"清掃 済→未"); }
+  Object.keys(v).forEach(k=>{ if(v[k]!==(s[k]||"")){ fields[k]=v[k]; notes.push(k==="memo"?"メモ変更":`${label[k]} ${s[k]||"なし"} → ${v[k]||"なし"}`); } });
+  const cl=$("eClean").checked; if(cl!==!!s.cleaned){ fields.cleaned=cl?new Date().toISOString():""; notes.push(cl?"清掃 未→済":"清掃 済→未"); }
   if(!notes.length){ $("editDlg").close(); return; }
   const now=new Date().toISOString();
   $("eSave").disabled=true; $("eMsg").textContent="保存しています…";
@@ -614,27 +786,79 @@ $("listbox").addEventListener("change",e=>{
   e.target.checked?sel.add(t):sel.delete(t);
   e.target.closest(".lrow").classList.toggle("sel",e.target.checked); renderSelbar();
 });
-$("listbox").addEventListener("click",e=>{ const b=e.target.closest("[data-edit]"); if(b) openEdit(b.dataset.edit); });
+let lastSel="";   // Shift キーで範囲を選ぶときの起点
+$("listbox").addEventListener("click",e=>{
+  const b=e.target.closest("[data-edit]"); if(b){ openEdit(b.dataset.edit); return; }
+  const cb=e.target.closest("input[data-sel]"); if(!cb) return;
+  const t=cb.dataset.sel, tags=view.shown.map(i=>i.tag), a=tags.indexOf(lastSel), z=tags.indexOf(t);
+  if(e.shiftKey&&lastSel&&a>=0&&z>=0&&a!==z){   // Shift キー：前にチェックした機器から、ここまでをまとめて選ぶ（外す）
+    tags.slice(Math.min(a,z),Math.max(a,z)+1).forEach(x=>cb.checked?sel.add(x):sel.delete(x));
+    lastSel=t; renderList(); return;
+  }
+  lastSel=t;
+});
 
 /* ---------- 操作 ---------- */
-function showTab(t){ view.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("tab-models").hidden=t!=="models"; $("tab-list").hidden=t!=="list"; $("tab-log").hidden=t!=="log"; }
+function showTab(t){ view.tab=t; document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t)); $("tab-models").hidden=t!=="models"; $("tab-list").hidden=t!=="list"; $("tab-log").hidden=t!=="log"; markStats(); saveUI(); }
 document.querySelector(".tabs").addEventListener("click",e=>{ const b=e.target.closest("button[data-tab]"); if(b) showTab(b.dataset.tab); });
-$("tab-models").addEventListener("click",e=>{ const r=e.target.closest(".mrow"); if(!r) return; view.model=r.dataset.model==="（機種未設定）"?"":r.dataset.model; view.st=""; view.q=""; view.loc=""; view.cl=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0,behavior:"smooth"}); });
-$("fq").addEventListener("input",e=>{ view.q=e.target.value; view.limit=200; renderList(); });
-["fst","fmodel","floc","fclean"].forEach(id=>$(id).addEventListener("change",e=>{ view[{fst:"st",fmodel:"model",floc:"loc",fclean:"cl"}[id]]=e.target.value; view.limit=200; renderList(); }));
-$("listbox").addEventListener("click",e=>{ if(e.target.id==="bMore"){ view.limit+=200; renderList(); } });
+function goList(f){   // 条件を決めて一覧を表示する（数字の札・機種別の表・履歴から）
+  Object.assign(view,{q:"",st:"",model:"",loc:"",cl:"",limit:LIMIT},f);
+  showTab("list"); renderFilters(); renderList();
+  const t=document.querySelector(".tabs"); if(t.getBoundingClientRect().top<0) t.scrollIntoView({block:"start"});
+}
+$("stats").addEventListener("click",e=>{
+  const b=e.target.closest("[data-go]"); if(!b||!DATA) return; const k=b.dataset.go;
+  if(k==="models"){ showTab("models"); return; }
+  goList(k==="held"?{st:"!廃棄"}:k==="uncl"?{st:"在庫",cl:"未"}:{st:k});
+});
+$("tab-models").addEventListener("click",e=>{
+  const h=e.target.closest("[data-msort]"); if(h){ const k=h.dataset.msort; view.msort=view.msort.k===k?{k,d:-view.msort.d}:{k,d:k==="name"?1:-1}; saveUI(); renderModels(); return; }   // 見出し：並べ替え
+  if(e.target.closest("[data-msortdir]")){ view.msort.d*=-1; saveUI(); renderModels(); return; }
+  const r=e.target.closest(".mrow"); if(!r) return;
+  const f={model:r.dataset.model==="（機種未設定）"?NONE:r.dataset.model}, c=e.target.closest(".n[data-f]");
+  if(c&&!c.classList.contains("zero")){ const k=c.dataset.f; if(k==="held") f.st="!廃棄"; else if(k==="uncl"){ f.st="在庫"; f.cl="未"; } else f.st=k; }   // 数字を押した：その状態だけ
+  goList(f);
+});
+$("tab-models").addEventListener("change",e=>{ if(e.target.matches("[data-msortsel]")){ const k=e.target.value; view.msort={k,d:k==="name"?1:-1}; saveUI(); renderModels(); } });
+$("fq").addEventListener("input",e=>{ view.q=e.target.value; view.limit=LIMIT; renderList(); saveUI(); });
+["fst","fmodel","floc","fclean"].forEach(id=>$(id).addEventListener("change",e=>{ view[{fst:"st",fmodel:"model",floc:"loc",fclean:"cl"}[id]]=e.target.value; view.limit=LIMIT; renderList(); saveUI(); }));
+$("bClear").addEventListener("click",()=>{ Object.assign(view,{q:"",st:"",model:"",loc:"",cl:"",limit:LIMIT}); renderFilters(); renderList(); saveUI(); });
+$("fsort").innerHTML=Object.entries(LSORT).map(([k,l])=>`<option value="${k}">${l}</option>`).join("");
+function setSort(k,flip){ view.sort=flip&&view.sort.k===k?{k,d:-view.sort.d}:{k,d:k==="upd"?-1:1}; saveUI(); renderList(); }   // 更新日時は、最初は新しい順
+$("lhead").addEventListener("click",e=>{ const b=e.target.closest("[data-sort]"); if(b) setSort(b.dataset.sort,true); });
+$("fsort").addEventListener("change",e=>setSort(e.target.value,false));
+$("fsortDir").addEventListener("click",()=>{ view.sort.d*=-1; saveUI(); renderList(); });
+$("listbox").addEventListener("click",e=>{ if(e.target.id==="bMore"){ view.limit+=LIMIT; renderList(); } });
 $("bRefresh").addEventListener("click",()=>{ view.ok=""; refresh(); });
-$("lq").addEventListener("input",e=>{ view.lq=e.target.value; view.llimit=200; renderLog(); });
+$("lq").addEventListener("input",e=>{ view.lq=e.target.value; view.llimit=200; renderLog(); saveUI(); });
+$("lact").addEventListener("change",e=>{ view.lact=e.target.value; view.llimit=200; renderLog(); saveUI(); });
+$("lord").addEventListener("change",e=>{ view.lord=e.target.value; view.llimit=200; renderLog(); saveUI(); });
 $("logbox").addEventListener("click",e=>{
   const a=e.target.closest("[data-logtag]");
-  if(a){ e.preventDefault(); view.q=a.dataset.logtag; view.st=""; view.model=""; view.loc=""; view.cl=""; view.limit=200; showTab("list"); renderFilters(); renderList(); window.scrollTo({top:0}); return; }   // その機器を一覧で表示
+  if(a){ e.preventDefault(); goList({q:a.dataset.logtag}); return; }   // その機器を一覧で表示
   if(e.target.id==="bLogMore"){ view.llimit+=200; renderLog(); }
 });
+/* 印刷：今のタブの内容を、全件・ボタンなしで印刷する（Ctrl+P でも同じ） */
+$("bPrint").addEventListener("click",()=>window.print());
+window.addEventListener("beforeprint",()=>{ if(!DATA) return; view.printing=true; renderList(); renderLog(); renderPrintHead(); });
+window.addEventListener("afterprint",()=>{ if(!view.printing) return; view.printing=false; renderList(); renderLog(); });
+function renderPrintHead(){
+  const c=[]; let n="";
+  if(view.tab==="list"){
+    if(view.q) c.push(`検索「${view.q}」`); if(view.st) c.push(view.st==="!廃棄"?"廃棄以外":view.st);
+    if(view.model) c.push(view.model===NONE?"機種未設定":view.model); if(view.loc) c.push(view.loc===NONE?"場所なし":view.loc);
+    if(view.cl) c.push(view.cl==="済"?"清掃済み":"未清掃");
+    n=`${view.shown.length} 台・並び順：${LSORT[view.sort.k]}（${dirText(view.sort.k,view.sort.d).slice(2)}）`;
+  }
+  if(view.tab==="log"){ if(view.lq) c.push(`検索「${view.lq}」`); if(view.lact) c.push(view.lact); n=$("lcount").textContent; }
+  const title={models:"機種別",list:"一覧",log:"履歴"}[view.tab];
+  $("printHead").innerHTML=`<b>PC在庫 ${title}</b>　${esc(fmt(DATA.fetchedAt))} 時点の内容${c.length?"　条件："+esc(c.join("・")):""}${n?"　"+esc(n):""}`;
+}
 
 $("bCsv").addEventListener("click",()=>{
   if(!DATA) return;
   const cell=(v)=>{ v=String(v??""); return /[",\n\r]/.test(v)?`"${v.replace(/"/g,'""')}"`:v; };
-  const lines=[["サービスタグ","機種","状態","場所","棚番","メモ","更新日時","清掃"]].concat(filtered().map(i=>[i.tag,i.model,i.status,i.loc,i.shelf,i.memo,i.updated,i.cleaned||""]));
+  const lines=[["サービスタグ","機種","状態","場所","棚番","メモ","更新日時","清掃"]].concat(sortItems(filtered()).map(i=>[i.tag,i.model,i.status,i.loc,i.shelf,i.memo,i.updated,i.cleaned||""]));   // 画面と同じ並び順
   const blob=new Blob(["﻿"+lines.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=`pc_inventory_view_${new Date().toISOString().slice(0,10)}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 });
@@ -656,12 +880,12 @@ $("sGo").addEventListener("click",async()=>{
     const j=await api("pull",{url});
     if(!j.ok){ m.textContent=errText(j); return; }
     CFG={url,name:CFG.name||""}; lsSet(CFG_KEY,CFG);
-    DATA=buildData(j); lsSet(CACHE_KEY,DATA);
+    DATA=buildData(j); lsSet(CACHE_KEY,DATA); gen++;
     view.err=""; m.textContent=""; renderAll();
   }catch(e){ m.textContent=netErr(e); }
 });
 $("bCfg").addEventListener("click",()=>{
-  if(confirm("接続設定を消して、最初の画面に戻ります（スプレッドシートのデータは消えません）。よろしいですか？")){ CFG={url:""}; DATA=null; lsDel(CFG_KEY); lsDel(CACHE_KEY); view.err=""; $("sUrl").value=""; renderAll(); }
+  if(confirm("接続設定を消して、最初の画面に戻ります（スプレッドシートのデータは消えません）。よろしいですか？")){ CFG={url:""}; DATA=null; gen++; lsDel(CFG_KEY); lsDel(CACHE_KEY); view.err=""; $("sUrl").value=""; renderAll(); }
 });
 
 /* 共有リンク（接続先のURLを、ページのアドレスの「#」以降に入れる。この部分は、サーバーには送られない） */
@@ -713,10 +937,23 @@ async function checkUpdate(force){
     if(!$("updBar")){ const b=document.createElement("div"); b.id="updBar"; b.className="banner"; b.style.cursor="pointer"; b.textContent="新しい版があります。ここをタップして更新してください。"; b.addEventListener("click",()=>location.replace(location.pathname+"?v="+encodeURIComponent(j.build)+"&r="+Date.now())); document.querySelector(".wrap").prepend(b); }
   }catch(e){}
 }
-document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ checkUpdate(false); if(CFG.url&&(!DATA||Date.now()-new Date(DATA.fetchedAt)>300000)) refresh(); } });
+/* 自動更新：開いている間は3分ごとに最新を読み込む（変化がなければ、通信はごく小さく、画面も描き直さない）。
+   編集などの画面を開いている間は待つ。1時間操作がなければ止め、操作するか、このページに戻ると再開する */
+const AUTO_MS=3*60*1000, IDLE_MS=60*60*1000;
+function tick(){
+  if(!CFG.url||document.hidden||view.loading) return;
+  if(Date.now()-lastAct>IDLE_MS){ if(!autoPaused){ autoPaused=true; renderMeta(); } return; }
+  if(!navigator.onLine||document.querySelector("dialog[open]")) return;
+  const last=Math.max(DATA?(Date.parse(DATA.fetchedAt)||0):0,view.lastTry);
+  if(Date.now()-last>=AUTO_MS) refresh(true);
+}
+function wake(){ lastAct=Date.now(); if(autoPaused){ autoPaused=false; renderMeta(); tick(); } }
+["pointerdown","keydown","wheel","touchstart"].forEach(t=>document.addEventListener(t,wake,{passive:true,capture:true}));
+setInterval(tick,30000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ wake(); checkUpdate(false); tick(); } });
 
 /* ---------- 起動 ---------- */
-renderAll(); showTab("models");
+renderAll(); showTab(view.tab);
 if(CFG.url) refresh();
 checkUpdate(true);
 </script>
